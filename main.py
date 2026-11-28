@@ -19,7 +19,10 @@ from lunar_power.simulation import simulate
 def parse_args() -> argparse.Namespace:
     """Construit et analyse les options de ligne de commande."""
     parser = argparse.ArgumentParser(
-        description="Simule la production d'énergie de satellites miroirs lunaires."
+        description=(
+            "Simule la production des satellites miroirs et la consommation "
+            "constante d'une base lunaire."
+        )
     )
     parser.add_argument("--days", type=int, default=28, help="Durée (28 jours par défaut).")
     parser.add_argument(
@@ -27,6 +30,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=8,
         help="Nombre de satellites de la simulation (8 par défaut).",
+    )
+    parser.add_argument(
+        "--base-load-kw",
+        type=float,
+        default=200.0,
+        help="Consommation constante de la base en kW (200 par défaut).",
     )
     parser.add_argument(
         "--max-satellites",
@@ -56,6 +65,7 @@ def main() -> None:
         duration_days=args.days,
         time_step_seconds=args.step_seconds,
         satellite_count=args.satellites,
+        base_load_kw=args.base_load_kw,
     )
     result = simulate(config)
     efficiency_study = study_efficiency(result, config)
@@ -89,9 +99,19 @@ def main() -> None:
     print(f"Puissance moyenne : {result.total_power_kw.mean():.1f} kW")
     print(f"Puissance minimale : {result.total_power_kw.min():.1f} kW")
     print(f"Énergie totale : {result.cumulative_energy_kwh[-1]:.1f} kWh")
+    print(f"Consommation de la base : {config.base_load_kw:.1f} kW")
     print(
-        "Temps au-dessus de la cible : "
-        f"{(result.total_power_kw >= config.target_power_kw).mean() * 100:.1f} %"
+        "Énergie consommée : "
+        f"{result.cumulative_consumed_energy_kwh[-1]:.1f} kWh"
+    )
+    print(
+        "Bilan net production-consommation : "
+        f"{result.cumulative_energy_kwh[-1] - result.cumulative_consumed_energy_kwh[-1]:.1f} "
+        "kWh"
+    )
+    print(
+        "Temps où la demande est satisfaite : "
+        f"{(result.total_power_kw >= config.base_load_kw).mean() * 100:.1f} %"
     )
     for efficiency_percent in (1, 10, 100):
         required = satellite_count_study.minimum_satellite_count[
@@ -107,16 +127,16 @@ def main() -> None:
                 f"{satellite_count_study.tested_satellite_count[-1]} satellites."
             )
     if efficiency_study.minimum_required_percent is None:
-        print("Aucun rendement ne garantit la cible en continu (couverture interrompue).")
+        print("Aucun rendement ne couvre la demande en continu.")
     elif efficiency_study.optimal_efficiency_percent is None:
-        print("La cible est impossible à atteindre avec un rendement maximal de 100 %.")
+        print("La demande est impossible à couvrir à 100 % de rendement.")
     else:
         print(
             "Rendement minimal théorique requis : "
             f"{efficiency_study.minimum_required_percent:.2f} %"
         )
         print(
-            "Rendement entier optimal (minimum satisfaisant la cible) : "
+            "Rendement entier minimal couvrant la demande en continu : "
             f"{efficiency_study.optimal_efficiency_percent} %"
         )
     print(f"Graphe : {plot_path}")

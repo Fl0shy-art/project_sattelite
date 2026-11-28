@@ -14,7 +14,8 @@ Les tests couvrent :
 - la prise en charge d'un nombre variable de satellites ;
 - la conservation des phases de la constellation historique à huit satellites ;
 - le balayage complet des rendements ;
-- la recherche d'un minimum de satellites satisfaisant la cible.
+- la consommation constante, l'énergie consommée et le bilan de puissance ;
+- la recherche d'un minimum de satellites couvrant la consommation.
 
 Exécution :
 

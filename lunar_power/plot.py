@@ -45,12 +45,12 @@ def write_plot(
 
     Args:
         result: Séries temporelles complètes de la constellation sélectionnée.
-        config: Cible à afficher sur la courbe de puissance.
+        config: Consommation à afficher sur la courbe de puissance.
         path: Chemin du PNG à créer.
     """
     time_days = result.times_seconds / 86_400.0
     total_power = result.total_power_kw
-    coverage = (total_power >= config.target_power_kw).mean() * 100.0
+    coverage = (total_power >= config.base_load_kw).mean() * 100.0
     day_index = np.minimum(
         np.floor(time_days).astype(np.int64),
         config.duration_days - 1,
@@ -80,6 +80,11 @@ def write_plot(
         day_boundaries * 86_400.0,
         result.times_seconds,
         result.cumulative_energy_kwh,
+    )
+    cumulative_consumed_energy_at_boundaries = np.interp(
+        day_boundaries * 86_400.0,
+        result.times_seconds,
+        result.cumulative_consumed_energy_kwh,
     )
     figure, (power_axis, energy_axis) = plt.subplots(
         2,
@@ -114,11 +119,11 @@ def write_plot(
         label=f"Moyenne globale : {_format_number(float(total_power.mean()), 1)} kW",
     )
     power_axis.axhline(
-        config.target_power_kw,
+        config.base_load_kw,
         color="#C0392B",
         linestyle="--",
         linewidth=1.6,
-        label=f"Cible : {_format_number(config.target_power_kw)} kW",
+        label=f"Consommation de base : {_format_number(config.base_load_kw)} kW",
     )
     power_axis.yaxis.set_major_formatter(
         FuncFormatter(lambda value, _: _format_number(value))
@@ -135,7 +140,7 @@ def write_plot(
             f"Min. {_format_number(float(total_power.min()), 1)} kW   "
             f"Moy. {_format_number(float(total_power.mean()), 1)} kW   "
             f"Max. {_format_number(float(total_power.max()), 1)} kW\n"
-            f"Au-dessus de la cible : {_format_number(float(coverage), 1)} %"
+            f"Demande satisfaite : {_format_number(float(coverage), 1)} %"
         ),
         transform=power_axis.transAxes,
         verticalalignment="top",
@@ -148,6 +153,14 @@ def write_plot(
         cumulative_energy_at_boundaries,
         color="#27864B",
         linewidth=1.8,
+        label="Énergie produite",
+    )
+    energy_axis.plot(
+        day_boundaries,
+        cumulative_consumed_energy_at_boundaries,
+        color="#C0392B",
+        linewidth=1.8,
+        label="Énergie consommée",
     )
     energy_axis.yaxis.set_major_formatter(
         FuncFormatter(lambda value, _: _format_number(value))
@@ -157,10 +170,15 @@ def write_plot(
     energy_axis.set_ylim(bottom=0)
     energy_axis.set_xlabel("Temps (jours)")
     energy_axis.set_ylabel("Énergie cumulée (kWh)")
+    energy_axis.legend(loc="upper left", frameon=False)
     energy_axis.text(
         0.99,
         0.04,
-        f"Total : {_format_number(float(result.cumulative_energy_kwh[-1]), 1)} kWh",
+        (
+            f"Produite : {_format_number(float(result.cumulative_energy_kwh[-1]), 1)} kWh\n"
+            "Consommée : "
+            f"{_format_number(float(result.cumulative_consumed_energy_kwh[-1]), 1)} kWh"
+        ),
         transform=energy_axis.transAxes,
         horizontalalignment="right",
         verticalalignment="bottom",
@@ -182,7 +200,7 @@ def write_efficiency_plot(
 
     Args:
         study: Résultats du balayage de rendement.
-        config: Cible de puissance et paramètres associés.
+        config: Consommation de base et paramètres associés.
         path: Chemin du PNG à créer.
     """
     figure, axis = plt.subplots(figsize=(10, 6), constrained_layout=True)
@@ -210,10 +228,10 @@ def write_efficiency_plot(
         label="Puissance moyenne",
     )
     axis.axhline(
-        config.target_power_kw,
+        config.base_load_kw,
         color="#C0392B",
         linestyle="--",
-        label=f"Cible : {_format_number(config.target_power_kw)} kW",
+        label=f"Demande : {_format_number(config.base_load_kw)} kW",
     )
     if study.minimum_required_percent is not None:
         axis.axvline(
@@ -260,7 +278,7 @@ def write_satellite_count_plot(
 
     Args:
         study: Résultats de la recherche de constellations minimales.
-        config: Cible de puissance du modèle.
+        config: Consommation de base du modèle.
         path: Chemin du PNG à créer.
     """
     counts = study.minimum_satellite_count.astype(float)
@@ -281,7 +299,7 @@ def write_satellite_count_plot(
     axis.set_ylabel("Nombre minimal de satellites")
     axis.set_title(
         "Satellites nécessaires pour garantir "
-        f"{_format_number(config.target_power_kw)} kW en continu"
+        f"{_format_number(config.base_load_kw)} kW en continu"
     )
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
     _style_axis(axis)

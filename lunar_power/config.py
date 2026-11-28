@@ -55,8 +55,8 @@ class SimulationConfig:
     """Paramètres de mission et hypothèses du modèle.
 
     ``system_efficiency`` est un ratio entre 0 et 1 appliqué à la puissance
-    incidente ; ``satellite_count`` peut varier indépendamment des autres
-    paramètres.
+    incidente ; ``base_load_kw`` représente la consommation constante de la
+    base et ``satellite_count`` peut varier indépendamment des autres paramètres.
     """
 
     duration_days: int = 28
@@ -67,7 +67,7 @@ class SimulationConfig:
     solar_irradiance_w_m2: float = 1_361.0
     mirror_area_m2: float = 1_600.0
     system_efficiency: float = 1.0
-    target_power_kw: float = 200.0
+    base_load_kw: float = 200.0
     solar_declination_deg: float = 1.54
 
     def __post_init__(self) -> None:
@@ -89,3 +89,5 @@ class SimulationConfig:
             raise ValueError("L'élévation minimale doit être comprise entre 0 et 90°.")
         if not 0 <= self.system_efficiency <= 1:
             raise ValueError("Le rendement global doit être compris entre 0 et 1.")
+        if self.base_load_kw <= 0:
+            raise ValueError("La consommation de la base doit être positive.")

@@ -32,8 +32,8 @@ class EfficiencyStudy:
     average_power_kw: FloatArray
     maximum_power_kw: FloatArray
     total_energy_kwh: FloatArray
-    target_coverage_percent: FloatArray
-    target_met_continuously: BoolArray
+    load_coverage_percent: FloatArray
+    load_met_continuously: BoolArray
     minimum_required_percent: float | None
     optimal_efficiency_percent: int | None
 
@@ -42,8 +42,8 @@ class EfficiencyStudy:
 class SatelliteCountStudy:
     """Minimum de satellites et activité mesurés pour chaque rendement.
 
-    Une valeur nulle dans ``minimum_satellite_count`` signifie que la cible
-    n'a pas été atteinte avant la limite de recherche.
+    Une valeur nulle dans ``minimum_satellite_count`` signifie que la
+    consommation n'a pas été couverte avant la limite de recherche.
     """
 
     efficiencies_percent: IntArray
@@ -52,7 +52,7 @@ class SatelliteCountStudy:
     minimum_active_satellites: IntArray
     average_active_satellites: FloatArray
     maximum_active_satellites: IntArray
-    coverage_at_configured_efficiency_percent: FloatArray
+    load_coverage_at_configured_efficiency_percent: FloatArray
 
 
 def study_efficiency(
@@ -66,11 +66,11 @@ def study_efficiency(
     recalculer les orbites.
 
     L'optimum retenu est le rendement entier le plus faible qui maintient la
-    puissance au-dessus de la cible à chaque instant échantillonné.
+    puissance au-dessus de la consommation à chaque instant échantillonné.
 
     Args:
         result: Géométrie et états de la constellation simulée.
-        config: Paramètres physiques et cible de puissance.
+        config: Paramètres physiques et consommation de la base.
 
     Returns:
         Statistiques de puissance, d'énergie et de continuité pour 1–100 %.
@@ -94,8 +94,8 @@ def study_efficiency(
         * interval_hours[:, None]
     )
     minimum_power = power_by_efficiency.min(axis=0)
-    target_coverage = (
-        (power_by_efficiency >= config.target_power_kw).mean(axis=0) * 100.0
+    load_coverage = (
+        (power_by_efficiency >= config.base_load_kw).mean(axis=0) * 100.0
     )
 
     minimum_active_satellites = int(active_satellite_count.min())
@@ -104,7 +104,7 @@ def study_efficiency(
         optimal_efficiency_percent = None
     else:
         minimum_required_percent = (
-            config.target_power_kw
+            config.base_load_kw
             / (power_per_satellite_at_100_percent * minimum_active_satellites)
             * 100.0
         )
@@ -122,8 +122,8 @@ def study_efficiency(
         average_power_kw=power_by_efficiency.mean(axis=0),
         maximum_power_kw=power_by_efficiency.max(axis=0),
         total_energy_kwh=energy_by_interval.sum(axis=0),
-        target_coverage_percent=target_coverage,
-        target_met_continuously=minimum_power >= config.target_power_kw,
+        load_coverage_percent=load_coverage,
+        load_met_continuously=minimum_power >= config.base_load_kw,
         minimum_required_percent=minimum_required_percent,
         optimal_efficiency_percent=optimal_efficiency_percent,
     )
@@ -133,7 +133,7 @@ def study_satellite_counts(
     config: SimulationConfig,
     maximum_satellites: int = 128,
 ) -> SatelliteCountStudy:
-    """Cherche le premier nombre de satellites garantissant la cible.
+    """Cherche le premier nombre de satellites couvrant la consommation.
 
     Chaque candidat est réparti sur les plans polaires puis évalué aux mêmes
     instants. La recherche s'arrête dès que tous les rendements de 1 à 100 %
@@ -141,7 +141,7 @@ def study_satellite_counts(
 
     Args:
         config: Durée, pas de temps, rendement utilisé pour la couverture
-            complémentaire et cible de puissance.
+            complémentaire et consommation de la base.
         maximum_satellites: Dernière taille de constellation testée au maximum.
 
     Returns:
@@ -179,7 +179,7 @@ def study_satellite_counts(
             * config.system_efficiency
         )
         coverage_at_configured_efficiency.append(
-            float((configured_power >= config.target_power_kw).mean() * 100.0)
+            float((configured_power >= config.base_load_kw).mean() * 100.0)
         )
 
         minimum_power = (
@@ -189,7 +189,7 @@ def study_satellite_counts(
             / 100.0
         )
         newly_sufficient = (minimum_count_by_efficiency == 0) & (
-            minimum_power >= config.target_power_kw
+            minimum_power >= config.base_load_kw
         )
         minimum_count_by_efficiency[newly_sufficient] = satellite_count
         if np.all(minimum_count_by_efficiency > 0):
@@ -211,7 +211,7 @@ def study_satellite_counts(
             maximum_active_counts,
             dtype=np.int64,
         ),
-        coverage_at_configured_efficiency_percent=np.asarray(
+        load_coverage_at_configured_efficiency_percent=np.asarray(
             coverage_at_configured_efficiency,
             dtype=np.float64,
         ),

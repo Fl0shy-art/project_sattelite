@@ -3,13 +3,16 @@
 ## Rôle
 
 Calcule les orbites circulaires, la visibilité du pôle Sud, l'éclairage par le
-Soleil, puis la puissance et l'énergie échantillonnées.
+Soleil, puis la puissance produite et consommée à chaque instant.
 
 ## Structures et fonctions
 
 - `SimulationResult` regroupe les tableaux de sortie. Les positions ont la
-  forme `(instants, satellites, 3)` ; les autres tableaux par satellite ont la
-  forme `(instants, satellites)`.
+  forme `(instants, satellites, 3)` ; les tableaux par satellite ont la forme
+  `(instants, satellites)`. Il inclut aussi la consommation constante,
+  l'énergie demandée et le bilan de puissance. `net_power_kw` est la puissance
+  produite moins la charge ; `unmet_power_kw` indique le déficit lorsqu'il est
+  positif.
 - `simulate(config)` réalise le calcul complet. L'énergie de chaque intervalle
   est intégrée par trapèzes, puis cumulée.
 - `active_satellite_counts(config)` ne calcule que la géométrie et renvoie le
@@ -27,7 +30,11 @@ cylindrique ; la visibilité est évaluée depuis la normale locale au pôle Sud
 Le modèle suppose une orbite circulaire analytique et n'intègre pas les
 perturbations orbitales.
 
-La puissance par satellite actif est :
+La consommation par défaut est une charge constante de 200 kW. L'énergie
+consommée est intégrée sur les intervalles simulés ; aucun stockage n'est
+appliqué, donc un déficit instantané reste un déficit non couvert.
+
+La puissance produite par satellite actif est :
 
 ```text
 irradiance solaire × surface du miroir × rendement global / 1 000

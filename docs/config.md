@@ -27,7 +27,8 @@ conservées : quatre satellites par plan, décalés de 45° entre les plans.
 
 Dataclass gelée contenant la durée, le pas de temps, le nombre de satellites,
 l'altitude, le seuil d'élévation, l'irradiance, la surface du miroir, le
-rendement global, la cible et la déclinaison solaire.
+rendement global, la consommation constante de la base (`base_load_kw`, 200 kW
+par défaut) et la déclinaison solaire. La charge doit être strictement positive.
 
 `__post_init__` vérifie les valeurs positives, les rendements entre 0 et 1,
 l'élévation entre 0° et 90°, et la divisibilité exacte de la durée par le pas.

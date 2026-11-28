@@ -20,11 +20,16 @@ pôle Sud lunaire.
   une élévation minimale de 15°.
 
 Le calcul suppose que chaque miroir peut suivre le Soleil et diriger toute sa
-puissance vers la base, sans pertes de faisceau ni contrainte de pointage.
-Les résultats sont donc une estimation idéale à comparer à la cible de 200 kW,
-pas une validation d'un système réel. La simulation ne modélise pas le relief
-du cratère, les perturbations orbitales, le stockage d'énergie, ni les limites
-thermiques ou mécaniques.
+puissance vers la base, sans pertes de faisceau ni contrainte de pointage. La
+base est maintenant modélisée avec une consommation constante de 200 kW, valeur
+de référence choisie pour l'étude et non une mesure réelle de ses besoins. Le
+schéma fourni indique 602 m² de panneaux à 332 W/m², soit environ 199,9 kW de
+production nominale ; cette donnée concerne la production, pas la consommation,
+et la capacité des panneaux n'est pas encore modélisée séparément. La
+simulation ne modélise pas le relief du cratère, les perturbations orbitales,
+le stockage d'énergie, ni les limites thermiques ou mécaniques. Une puissance
+produite inférieure à la charge est signalée comme un déficit, sans supposer de
+batterie pour le compenser.
 
 Une étude de sensibilité calcule également les résultats pour chaque rendement
 entier de 1 à 100 %. Le rendement minimal requis est celui qui maintient la
@@ -32,10 +37,11 @@ puissance au-dessus de 200 kW pendant toute la simulation. L'optimum affiché
 est le plus petit rendement entier satisfaisant ce critère ; il ne représente
 pas une optimisation économique, faute de modèle de coûts.
 
-Le nombre de satellites est configurable. La recherche teste les constellations
-de 1 jusqu'à la limite donnée et cherche, pour chaque rendement de 1 à 100 %,
-le premier nombre garantissant la cible en continu. Les satellites sont répartis
-au plus également entre les deux plans polaires.
+La consommation peut être changée avec `--base-load-kw`. Le nombre de
+satellites est configurable. La recherche teste les constellations de 1 jusqu'à
+la limite donnée et cherche, pour chaque rendement de 1 à 100 %, le premier
+nombre couvrant la consommation en continu. Les satellites sont répartis au
+plus également entre les deux plans polaires.
 
 ## Installation et lancement
 
@@ -62,6 +68,7 @@ La durée, le pas de temps et le dossier de sortie peuvent être modifiés :
 
 ```bash
 python main.py --days 28 --step-seconds 300 --satellites 8 \
+  --base-load-kw 200 \
   --max-satellites 128 --output-dir output
 ```
 

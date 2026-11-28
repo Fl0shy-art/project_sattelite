@@ -58,7 +58,7 @@ def write_workbook(
     summary.title = "Résumé"
 
     total_power = result.total_power_kw
-    target_coverage = (total_power >= config.target_power_kw).mean() * 100
+    load_coverage = (total_power >= config.base_load_kw).mean() * 100
     active_count = result.active.sum(axis=1)
     optimal_index = (
         efficiency_study.optimal_efficiency_percent - 1
@@ -74,12 +74,23 @@ def write_workbook(
         ("Rayon lunaire (km)", MOON_RADIUS_M / 1_000),
         ("Surface d'un miroir (m²)", config.mirror_area_m2),
         ("Rendement global simulé (%)", config.system_efficiency * 100),
-        ("Cible de puissance (kW)", config.target_power_kw),
+        ("Consommation constante de la base (kW)", config.base_load_kw),
         ("Puissance moyenne (kW)", float(total_power.mean())),
         ("Puissance minimale (kW)", float(total_power.min())),
         ("Puissance maximale (kW)", float(total_power.max())),
-        ("Énergie totale (kWh)", float(result.cumulative_energy_kwh[-1])),
-        ("Temps au-dessus de la cible (%)", float(target_coverage)),
+        ("Énergie produite (kWh)", float(result.cumulative_energy_kwh[-1])),
+        (
+            "Énergie consommée (kWh)",
+            float(result.cumulative_consumed_energy_kwh[-1]),
+        ),
+        (
+            "Bilan net production-consommation (kWh)",
+            float(
+                result.cumulative_energy_kwh[-1]
+                - result.cumulative_consumed_energy_kwh[-1]
+            ),
+        ),
+        ("Temps où la demande est satisfaite (%)", float(load_coverage)),
         ("Satellites actifs minimum", int(active_count.min())),
         ("Satellites actifs maximum", int(active_count.max())),
         (
@@ -95,12 +106,12 @@ def write_workbook(
             (
                 float(efficiency_study.minimum_power_kw[optimal_index])
                 if optimal_index is not None
-                else "Cible impossible à atteindre"
+                else "Demande impossible à couvrir"
             ),
         ),
         (
             "Critère d'optimum",
-            "Plus faible rendement entier maintenant la cible en continu",
+            "Plus faible rendement entier couvrant la demande en continu",
         ),
         ("Hypothèse", "Rendement global appliqué à toute la chaîne énergétique"),
     )
@@ -116,9 +127,13 @@ def write_workbook(
             "Temps (h)",
             "Satellites actifs",
             "Puissance totale (kW)",
-            "Énergie de l'intervalle (kWh)",
-            "Énergie cumulée (kWh)",
-            "Au-dessus de la cible",
+            "Consommation de la base (kW)",
+            "Bilan de puissance (kW)",
+            "Énergie produite (kWh)",
+            "Énergie consommée (kWh)",
+            "Énergie produite cumulée (kWh)",
+            "Énergie consommée cumulée (kWh)",
+            "Demande satisfaite",
         )
     )
     for index, time_seconds in enumerate(result.times_seconds):
@@ -128,9 +143,13 @@ def write_workbook(
                 float(time_seconds / 3_600),
                 int(active_count[index]),
                 float(total_power[index]),
+                float(result.consumption_power_kw[index]),
+                float(result.net_power_kw[index]),
                 float(result.energy_by_satellite_kwh[index].sum()),
+                float(result.energy_consumed_by_interval_kwh[index]),
                 float(result.cumulative_energy_kwh[index]),
-                bool(total_power[index] >= config.target_power_kw),
+                float(result.cumulative_consumed_energy_kwh[index]),
+                bool(total_power[index] >= config.base_load_kw),
             )
         )
     _style_header(timeline)
@@ -149,8 +168,8 @@ def write_workbook(
                 f"{satellite} Éclairé",
                 f"{satellite} Visible",
                 f"{satellite} Puissance (kW)",
-                f"{satellite} Énergie intervalle (kWh)",
-                f"{satellite} Énergie cumulée (kWh)",
+                f"{satellite} Énergie produite intervalle (kWh)",
+                f"{satellite} Énergie produite cumulée (kWh)",
             )
         )
     details.append(headers)
@@ -187,9 +206,9 @@ def write_workbook(
             "Puissance minimale (kW)",
             "Puissance moyenne (kW)",
             "Puissance maximale (kW)",
-            "Énergie totale (kWh)",
-            "Temps au-dessus de la cible (%)",
-            "Cible atteinte en continu",
+            "Énergie produite (kWh)",
+            "Demande satisfaite (%)",
+            "Demande couverte en continu",
         )
     )
     for index, efficiency_percent in enumerate(
@@ -202,8 +221,8 @@ def write_workbook(
                 float(efficiency_study.average_power_kw[index]),
                 float(efficiency_study.maximum_power_kw[index]),
                 float(efficiency_study.total_energy_kwh[index]),
-                float(efficiency_study.target_coverage_percent[index]),
-                bool(efficiency_study.target_met_continuously[index]),
+                float(efficiency_study.load_coverage_percent[index]),
+                bool(efficiency_study.load_met_continuously[index]),
             )
         )
     _style_header(efficiency_sheet)
@@ -216,7 +235,7 @@ def write_workbook(
             "Satellites minimum requis",
             "Satellites actifs minimum",
             "Puissance minimale (kW)",
-            "Cible atteinte en continu",
+            "Demande couverte en continu",
         )
     )
     maximum_tested = int(satellite_count_study.tested_satellite_count[-1])
@@ -270,8 +289,8 @@ def write_workbook(
             "Satellites actifs en moyenne",
             "Satellites actifs maximum",
             "Puissance minimale à rendement configuré (kW)",
-            "Temps au-dessus de la cible (%)",
-            "Cible atteinte en continu",
+            "Demande satisfaite (%)",
+            "Demande couverte en continu",
         )
     )
     for index, satellite_count in enumerate(
@@ -290,11 +309,11 @@ def write_workbook(
                 int(satellite_count_study.maximum_active_satellites[index]),
                 float(minimum_power),
                 float(
-                    satellite_count_study.coverage_at_configured_efficiency_percent[
+                    satellite_count_study.load_coverage_at_configured_efficiency_percent[
                         index
                     ]
                 ),
-                bool(minimum_power >= config.target_power_kw),
+                bool(minimum_power >= config.base_load_kw),
             )
         )
     _style_header(constellation_sheet)

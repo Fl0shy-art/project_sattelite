@@ -12,14 +12,16 @@ classeur.
   - `--days` : durée en jours, défaut `28`.
   - `--step-seconds` : pas d'échantillonnage, défaut `300`.
   - `--satellites` : taille de la constellation détaillée, défaut `8`.
+  - `--base-load-kw` : consommation constante de la base, défaut `200 kW`.
   - `--max-satellites` : borne de la recherche des minimums, défaut `128`.
   - `--output-dir` : dossier des fichiers créés, défaut `output`.
 - `main()` instancie `SimulationConfig`, appelle `simulate`,
   `study_efficiency` et `study_satellite_counts`, puis transmet leurs résultats
   aux fonctions d'export.
 
-Le programme affiche la puissance, l'énergie, le taux de couverture et les
-minimums de satellites à 1 %, 10 % et 100 %. Les valeurs détaillées sont dans le
+Le programme affiche la puissance produite, les énergies produite et
+consommée, leur bilan net, le taux de couverture de la demande et les minimums
+de satellites à 1 %, 10 % et 100 %. Les valeurs détaillées sont dans le
 classeur.
 
 ## Exemple

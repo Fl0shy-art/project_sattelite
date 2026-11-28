@@ -26,8 +26,9 @@ class SimulationResult:
     """Résultats horodatés de la simulation, avec les axes satellite et espace.
 
     Les tableaux de positions ont la forme ``(instants, satellites, 3)``.
-    Les tableaux d'état, de puissance et d'énergie ont la forme
-    ``(instants, satellites)``.
+    Les tableaux d'état, de puissance et d'énergie par satellite ont la forme
+    ``(instants, satellites)``. Les séries de consommation sont indexées par
+    instant.
     """
 
     times_seconds: FloatArray
@@ -38,6 +39,9 @@ class SimulationResult:
     power_by_satellite_kw: FloatArray
     energy_by_satellite_kwh: FloatArray
     cumulative_energy_by_satellite_kwh: FloatArray
+    consumption_power_kw: FloatArray
+    energy_consumed_by_interval_kwh: FloatArray
+    cumulative_consumed_energy_kwh: FloatArray
 
     @property
     def active(self) -> BoolArray:
@@ -53,6 +57,16 @@ class SimulationResult:
     def cumulative_energy_kwh(self) -> FloatArray:
         """Somme l'énergie cumulée fournie par l'ensemble de la constellation."""
         return self.cumulative_energy_by_satellite_kwh.sum(axis=1)
+
+    @property
+    def net_power_kw(self) -> FloatArray:
+        """Puissance produite moins la consommation de la base."""
+        return self.total_power_kw - self.consumption_power_kw
+
+    @property
+    def unmet_power_kw(self) -> FloatArray:
+        """Puissance manquante lorsque la production ne couvre pas la charge."""
+        return np.maximum(-self.net_power_kw, 0.0)
 
 
 def _sample_times(config: SimulationConfig) -> FloatArray:
@@ -208,6 +222,18 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         * interval_duration_hours[:, None]
     )
     cumulative_energy = np.cumsum(interval_energy_kwh, axis=0)
+    consumption_power_kw = np.full(
+        times_seconds.shape,
+        config.base_load_kw,
+        dtype=np.float64,
+    )
+    energy_consumed_by_interval_kwh = np.zeros_like(times_seconds)
+    energy_consumed_by_interval_kwh[1:] = (
+        config.base_load_kw * interval_duration_hours
+    )
+    cumulative_consumed_energy_kwh = np.cumsum(
+        energy_consumed_by_interval_kwh
+    )
 
     return SimulationResult(
         times_seconds=times_seconds,
@@ -218,4 +244,7 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         power_by_satellite_kw=power_by_satellite_kw,
         energy_by_satellite_kwh=interval_energy_kwh,
         cumulative_energy_by_satellite_kwh=cumulative_energy,
+        consumption_power_kw=consumption_power_kw,
+        energy_consumed_by_interval_kwh=energy_consumed_by_interval_kwh,
+        cumulative_consumed_energy_kwh=cumulative_consumed_energy_kwh,
     )
