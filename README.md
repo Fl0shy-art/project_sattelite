@@ -1,2 +1,69 @@
-# project_sattelite
-a little project to proof if x sattelite can produce enough energie for a theoric lunic base
+# Étude d'une alimentation lunaire par satellites miroirs
+
+Ce projet simule une constellation de huit satellites miroirs répartis sur deux
+orbites polaires afin d'estimer la puissance solaire disponible pour une base au
+pôle Sud lunaire.
+
+## Hypothèses du modèle
+
+- Orbites circulaires à 1 000 km d'altitude autour d'une Lune sphérique.
+- Huit satellites répartis sur deux plans orbitaux polaires, avec un décalage
+  de phase de 45° entre les plans.
+- Simulation de 28 jours, échantillonnée toutes les 5 minutes.
+- Irradiance solaire de 1 361 W/m² et miroir de 1 600 m² par satellite.
+- Rendement global de 100 % dans la simulation par défaut. Ce rendement
+  regroupe les pertes optiques, de transfert et de conversion.
+- Un satellite contribue lorsqu'il est éclairé et visible depuis le site avec
+  une élévation minimale de 15°.
+
+Le calcul suppose que chaque miroir peut suivre le Soleil et diriger toute sa
+puissance vers la base, sans pertes de faisceau ni contrainte de pointage.
+Les résultats sont donc une estimation idéale à comparer à la cible de 200 kW,
+pas une validation d'un système réel. La simulation ne modélise pas le relief
+du cratère, les perturbations orbitales, le stockage d'énergie, ni les limites
+thermiques ou mécaniques.
+
+Une étude de sensibilité calcule également les résultats pour chaque rendement
+entier de 1 à 100 %. Le rendement minimal requis est celui qui maintient la
+puissance au-dessus de 200 kW pendant toute la simulation. L'optimum affiché
+est le plus petit rendement entier satisfaisant ce critère ; il ne représente
+pas une optimisation économique, faute de modèle de coûts.
+
+Le nombre de satellites est configurable. La recherche teste les constellations
+de 1 jusqu'à la limite donnée et cherche, pour chaque rendement de 1 à 100 %,
+le premier nombre garantissant la cible en continu. Les satellites sont répartis
+au plus également entre les deux plans polaires.
+
+## Installation et lancement
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Les fichiers sont créés dans `output/` :
+
+- `production_lunaire.png` : puissance instantanée et énergie cumulée.
+- `rendement_vs_puissance.png` : puissance minimale et moyenne selon le
+  rendement global, avec le seuil requis.
+- `nombre_satellites_vs_rendement.png` : minimum de satellites requis selon le
+  rendement.
+- `simulation_lunaire.xlsx` : résumé, données temporelles et détails par
+  satellite (position, visibilité, puissance et énergie), plus une feuille
+  comparant les rendements et deux feuilles sur les constellations testées et
+  le nombre minimum requis.
+
+La durée, le pas de temps et le dossier de sortie peuvent être modifiés :
+
+```bash
+python main.py --days 28 --step-seconds 300 --satellites 8 \
+  --max-satellites 128 --output-dir output
+```
+
+Pour lancer les tests :
+
+```bash
+python -m unittest discover -s tests
+```

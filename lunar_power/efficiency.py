@@ -1,0 +1,185 @@
+"""Étude de sensibilité du système à son rendement global."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+import math
+
+import numpy as np
+from numpy.typing import NDArray
+
+from lunar_power.config import SimulationConfig
+from lunar_power.simulation import SimulationResult, simulate
+
+FloatArray = NDArray[np.float64]
+IntArray = NDArray[np.int64]
+BoolArray = NDArray[np.bool_]
+
+
+@dataclass(frozen=True)
+class EfficiencyStudy:
+    """Mesures de production pour chaque rendement entier de 1 à 100 %."""
+
+    efficiencies_percent: IntArray
+    minimum_power_kw: FloatArray
+    average_power_kw: FloatArray
+    maximum_power_kw: FloatArray
+    total_energy_kwh: FloatArray
+    target_coverage_percent: FloatArray
+    target_met_continuously: BoolArray
+    minimum_required_percent: float | None
+    optimal_efficiency_percent: int | None
+
+
+@dataclass(frozen=True)
+class SatelliteCountStudy:
+    """Nombre de satellites requis selon le rendement global."""
+
+    efficiencies_percent: IntArray
+    minimum_satellite_count: IntArray
+    tested_satellite_count: IntArray
+    minimum_active_satellites: IntArray
+    average_active_satellites: FloatArray
+    maximum_active_satellites: IntArray
+    coverage_at_configured_efficiency_percent: FloatArray
+
+
+def study_efficiency(
+    result: SimulationResult,
+    config: SimulationConfig,
+) -> EfficiencyStudy:
+    """Évalue l'effet du rendement sur la puissance et l'énergie livrées.
+
+    L'optimum retenu est le rendement entier le plus faible qui maintient la
+    puissance au-dessus de la cible à chaque instant échantillonné.
+    """
+    efficiencies = np.arange(1, 101, dtype=np.int64)
+    active_satellite_count = result.active.sum(axis=1)
+    power_per_satellite_at_100_percent = (
+        config.solar_irradiance_w_m2 * config.mirror_area_m2 / 1_000.0
+    )
+    power_by_efficiency = (
+        active_satellite_count[:, None]
+        * power_per_satellite_at_100_percent
+        * efficiencies[None, :]
+        / 100.0
+    )
+
+    interval_hours = np.diff(result.times_seconds) / 3_600.0
+    energy_by_interval = (
+        (power_by_efficiency[:-1] + power_by_efficiency[1:])
+        * 0.5
+        * interval_hours[:, None]
+    )
+    minimum_power = power_by_efficiency.min(axis=0)
+    target_coverage = (
+        (power_by_efficiency >= config.target_power_kw).mean(axis=0) * 100.0
+    )
+
+    minimum_active_satellites = int(active_satellite_count.min())
+    if minimum_active_satellites == 0:
+        minimum_required_percent = None
+        optimal_efficiency_percent = None
+    else:
+        minimum_required_percent = (
+            config.target_power_kw
+            / (power_per_satellite_at_100_percent * minimum_active_satellites)
+            * 100.0
+        )
+        if minimum_required_percent > 100.0:
+            optimal_efficiency_percent = None
+        else:
+            optimal_efficiency_percent = max(
+                1,
+                math.ceil(minimum_required_percent - 1e-12),
+            )
+
+    return EfficiencyStudy(
+        efficiencies_percent=efficiencies,
+        minimum_power_kw=minimum_power,
+        average_power_kw=power_by_efficiency.mean(axis=0),
+        maximum_power_kw=power_by_efficiency.max(axis=0),
+        total_energy_kwh=energy_by_interval.sum(axis=0),
+        target_coverage_percent=target_coverage,
+        target_met_continuously=minimum_power >= config.target_power_kw,
+        minimum_required_percent=minimum_required_percent,
+        optimal_efficiency_percent=optimal_efficiency_percent,
+    )
+
+
+def study_satellite_counts(
+    config: SimulationConfig,
+    maximum_satellites: int = 128,
+) -> SatelliteCountStudy:
+    """Cherche la plus petite constellation qui garantit la cible pour chaque
+    rendement entier de 1 à 100 %.
+
+    La recherche s'arrête dès qu'un nombre suffisant de satellites a été trouvé
+    pour tous les rendements.
+    """
+    if maximum_satellites < 1:
+        raise ValueError("La limite de recherche doit être positive.")
+
+    efficiencies = np.arange(1, 101, dtype=np.int64)
+    minimum_count_by_efficiency = np.zeros(100, dtype=np.int64)
+    tested_counts: list[int] = []
+    minimum_active_counts: list[int] = []
+    average_active_counts: list[float] = []
+    maximum_active_counts: list[int] = []
+    coverage_at_configured_efficiency: list[float] = []
+    power_per_satellite_at_100_percent = (
+        config.solar_irradiance_w_m2 * config.mirror_area_m2 / 1_000.0
+    )
+
+    for satellite_count in range(1, maximum_satellites + 1):
+        candidate_config = replace(config, satellite_count=satellite_count)
+        candidate = simulate(candidate_config)
+        active_counts = candidate.active.sum(axis=1)
+        minimum_active = int(active_counts.min())
+        tested_counts.append(satellite_count)
+        minimum_active_counts.append(minimum_active)
+        average_active_counts.append(float(active_counts.mean()))
+        maximum_active_counts.append(int(active_counts.max()))
+        configured_power = (
+            active_counts
+            * power_per_satellite_at_100_percent
+            * config.system_efficiency
+        )
+        coverage_at_configured_efficiency.append(
+            float((configured_power >= config.target_power_kw).mean() * 100.0)
+        )
+
+        minimum_power = (
+            minimum_active
+            * power_per_satellite_at_100_percent
+            * efficiencies
+            / 100.0
+        )
+        newly_sufficient = (minimum_count_by_efficiency == 0) & (
+            minimum_power >= config.target_power_kw
+        )
+        minimum_count_by_efficiency[newly_sufficient] = satellite_count
+        if np.all(minimum_count_by_efficiency > 0):
+            break
+
+    return SatelliteCountStudy(
+        efficiencies_percent=efficiencies,
+        minimum_satellite_count=minimum_count_by_efficiency,
+        tested_satellite_count=np.asarray(tested_counts, dtype=np.int64),
+        minimum_active_satellites=np.asarray(
+            minimum_active_counts,
+            dtype=np.int64,
+        ),
+        average_active_satellites=np.asarray(
+            average_active_counts,
+            dtype=np.float64,
+        ),
+        maximum_active_satellites=np.asarray(
+            maximum_active_counts,
+            dtype=np.int64,
+        ),
+        coverage_at_configured_efficiency_percent=np.asarray(
+            coverage_at_configured_efficiency,
+            dtype=np.float64,
+        ),
+    )
