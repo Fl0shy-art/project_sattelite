@@ -11,13 +11,14 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from lunar_power.config import MOON_RADIUS_M, SimulationConfig
 from lunar_power.efficiency import (
+    EfficiencyStudy,
     SatelliteCountStudy,
-    study_efficiency,
 )
 from lunar_power.simulation import SimulationResult
 
 
 def _style_header(sheet: Worksheet) -> None:
+    """Met en évidence les en-têtes et active le filtre de la feuille."""
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     sheet.freeze_panes = "A2"
@@ -25,6 +26,7 @@ def _style_header(sheet: Worksheet) -> None:
 
 
 def _fit_columns(sheet: Worksheet, max_width: int = 28) -> None:
+    """Ajuste les colonnes d'après leur contenu sans dépasser ``max_width``."""
     for column in sheet.columns:
         letter = get_column_letter(column[0].column)
         width = max(len(str(cell.value or "")) for cell in column) + 2
@@ -34,10 +36,23 @@ def _fit_columns(sheet: Worksheet, max_width: int = 28) -> None:
 def write_workbook(
     result: SimulationResult,
     config: SimulationConfig,
+    efficiency_study: EfficiencyStudy,
     satellite_count_study: SatelliteCountStudy,
     path: Path,
 ) -> None:
-    """Enregistre le résumé, la série temporelle et les données par satellite."""
+    """Enregistre les séries détaillées et les analyses dans un classeur Excel.
+
+    Args:
+        result: Simulation de la constellation sélectionnée.
+        config: Paramètres utilisés pour cette simulation.
+        efficiency_study: Résultats du balayage des rendements de 1 à 100 %.
+        satellite_count_study: Minimum de satellites pour chaque rendement.
+        path: Chemin du fichier ``.xlsx`` à créer.
+
+    Sheets:
+        ``Résumé``, ``Temps``, ``Satellites``, ``Rendement``,
+        ``Satellites requis`` et ``Constellations``.
+    """
     workbook = Workbook()
     summary = workbook.active
     summary.title = "Résumé"
@@ -45,7 +60,6 @@ def write_workbook(
     total_power = result.total_power_kw
     target_coverage = (total_power >= config.target_power_kw).mean() * 100
     active_count = result.active.sum(axis=1)
-    efficiency_study = study_efficiency(result, config)
     optimal_index = (
         efficiency_study.optimal_efficiency_percent - 1
         if efficiency_study.optimal_efficiency_percent is not None

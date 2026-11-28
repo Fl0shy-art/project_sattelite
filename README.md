@@ -1,5 +1,8 @@
 # Étude d'une alimentation lunaire par satellites miroirs
 
+La [documentation générale et les fiches par fichier](docs/README.md) décrivent
+le modèle, ses limites, les options et l'architecture du projet.
+
 Ce projet simule une constellation de huit satellites miroirs répartis sur deux
 orbites polaires afin d'estimer la puissance solaire disponible pour une base au
 pôle Sud lunaire.
@@ -67,3 +70,16 @@ Pour lancer les tests :
 ```bash
 python -m unittest discover -s tests
 ```
+
+## Envoyer les modifications sur GitHub
+
+Depuis un terminal ouvert dans le dépôt, lance :
+
+```bash
+./push.sh
+```
+
+Le script vérifie la branche distante, exécute les tests, affiche les fichiers
+qui seront commités, puis demande confirmation avant le commit et le push.
+Il utilise la destination configurée pour la branche courante. Les fichiers
+ignorés par Git, comme `output/` et `.venv/`, ne sont pas envoyés.

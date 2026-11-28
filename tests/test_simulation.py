@@ -13,6 +13,8 @@ from lunar_power.simulation import simulate
 
 
 class SimulationTests(unittest.TestCase):
+    """Valide les invariants physiques et les balayages paramétriques."""
+
     def setUp(self) -> None:
         self.config = SimulationConfig(duration_days=1, time_step_seconds=600)
         self.result = simulate(self.config)

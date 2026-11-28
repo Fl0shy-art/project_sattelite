@@ -14,7 +14,21 @@ SUN_SYNODIC_PERIOD_DAYS = 29.53059
 
 
 def satellite_orbits(satellite_count: int) -> tuple[tuple[float, float], ...]:
-    """Répartit X satellites sur deux plans polaires avec des phases régulières."""
+    """Construit les plans polaires et phases initiales des satellites.
+
+    Les satellites sont répartis aussi uniformément que possible entre les
+    plans RAAN 0° et 90°. Le premier plan reçoit un décalage initial nul ; le
+    second est décalé d'une demi-période de répartition.
+
+    Args:
+        satellite_count: Nombre entier de satellites à répartir.
+
+    Returns:
+        Couples ``(RAAN, anomalie initiale)`` en radians.
+
+    Raises:
+        ValueError: Si aucun satellite n'est demandé.
+    """
     if satellite_count < 1:
         raise ValueError("Il faut au moins un satellite.")
 
@@ -38,7 +52,12 @@ def satellite_orbits(satellite_count: int) -> tuple[tuple[float, float], ...]:
 
 @dataclass(frozen=True)
 class SimulationConfig:
-    """Paramètres ajustables de la mission et de l'échantillonnage."""
+    """Paramètres de mission et hypothèses du modèle.
+
+    ``system_efficiency`` est un ratio entre 0 et 1 appliqué à la puissance
+    incidente ; ``satellite_count`` peut varier indépendamment des autres
+    paramètres.
+    """
 
     duration_days: int = 28
     time_step_seconds: int = 300
@@ -52,6 +71,7 @@ class SimulationConfig:
     solar_declination_deg: float = 1.54
 
     def __post_init__(self) -> None:
+        """Refuse les valeurs incompatibles avec la grille ou le modèle."""
         if self.duration_days <= 0:
             raise ValueError("La durée doit être strictement positive.")
         if self.time_step_seconds <= 0:

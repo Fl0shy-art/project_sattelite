@@ -23,7 +23,12 @@ BoolArray = NDArray[np.bool_]
 
 @dataclass(frozen=True)
 class SimulationResult:
-    """Résultats échantillonnés de la simulation."""
+    """Résultats horodatés de la simulation, avec les axes satellite et espace.
+
+    Les tableaux de positions ont la forme ``(instants, satellites, 3)``.
+    Les tableaux d'état, de puissance et d'énergie ont la forme
+    ``(instants, satellites)``.
+    """
 
     times_seconds: FloatArray
     positions_m: FloatArray
@@ -36,22 +41,36 @@ class SimulationResult:
 
     @property
     def active(self) -> BoolArray:
+        """Indique les satellites éclairés et visibles à chaque instant."""
         return self.illuminated & self.visible
 
     @property
     def total_power_kw(self) -> FloatArray:
+        """Somme la puissance de tous les satellites à chaque instant (kW)."""
         return self.power_by_satellite_kw.sum(axis=1)
 
     @property
     def cumulative_energy_kwh(self) -> FloatArray:
+        """Somme l'énergie cumulée fournie par l'ensemble de la constellation."""
         return self.cumulative_energy_by_satellite_kwh.sum(axis=1)
+
+
+def _sample_times(config: SimulationConfig) -> FloatArray:
+    """Construit la grille temporelle inclusive de zéro à la fin de mission."""
+    duration_seconds = config.duration_days * SECONDS_PER_DAY
+    return np.arange(
+        0,
+        duration_seconds + config.time_step_seconds,
+        config.time_step_seconds,
+        dtype=np.float64,
+    )
 
 
 def _sun_directions(
     times_seconds: FloatArray,
     declination_deg: float,
 ) -> FloatArray:
-    """Retourne la direction solaire dans le repère lunaire simplifié."""
+    """Retourne la direction solaire unitaire pour chaque instant échantillonné."""
     phase = 2 * np.pi * times_seconds / (SUN_SYNODIC_PERIOD_DAYS * SECONDS_PER_DAY)
     declination = np.radians(declination_deg)
     directions = np.column_stack(
@@ -68,7 +87,11 @@ def _satellite_positions(
     times_seconds: FloatArray,
     config: SimulationConfig,
 ) -> FloatArray:
-    """Calcule les orbites circulaires polaires de la constellation."""
+    """Calcule les positions des satellites sur leurs orbites circulaires.
+
+    Returns:
+        Tableau de positions en mètres de forme ``(instants, satellites, 3)``.
+    """
     orbital_radius = MOON_RADIUS_M + config.altitude_m
     angular_velocity = np.sqrt(
         GRAVITATIONAL_CONSTANT * MOON_MASS_KG / orbital_radius**3
@@ -88,7 +111,12 @@ def _visibility(
     positions_m: FloatArray,
     minimum_elevation_deg: float,
 ) -> tuple[FloatArray, BoolArray]:
-    """Calcule l'élévation depuis le pôle Sud et le masque de visibilité."""
+    """Calcule l'élévation au site et si le seuil minimal est respecté.
+
+    Returns:
+        Élévations en degrés et masque de visibilité, de forme
+        ``(instants, satellites)``.
+    """
     south_pole = np.array((0.0, 0.0, -MOON_RADIUS_M))
     south_pole_normal = np.array((0.0, 0.0, -1.0))
     line_of_sight = positions_m - south_pole
@@ -104,7 +132,7 @@ def _illumination(
     times_seconds: FloatArray,
     declination_deg: float,
 ) -> BoolArray:
-    """Détecte l'ombre lunaire en utilisant une ombre cylindrique simplifiée."""
+    """Détecte l'éclairage avec l'approximation d'une ombre lunaire cylindrique."""
     sun = _sun_directions(times_seconds, declination_deg)
     projection = np.einsum("tij,tj->ti", positions_m, sun)
     perpendicular = positions_m - projection[..., None] * sun[:, None, :]
@@ -112,15 +140,15 @@ def _illumination(
     return (projection >= 0.0) | (distance_from_shadow_axis >= MOON_RADIUS_M)
 
 
-def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
-    """Simule la constellation et estime l'énergie livrée au pôle Sud."""
-    duration_seconds = config.duration_days * SECONDS_PER_DAY
-    times_seconds = np.arange(
-        0,
-        duration_seconds + config.time_step_seconds,
-        config.time_step_seconds,
-        dtype=np.float64,
-    )
+def _satellite_activity(
+    times_seconds: FloatArray,
+    config: SimulationConfig,
+) -> tuple[FloatArray, FloatArray, BoolArray, BoolArray]:
+    """Calcule la géométrie et les états de fonctionnement.
+
+    Returns:
+        Positions, élévations, éclairage et visibilité, dans cet ordre.
+    """
     positions_m = _satellite_positions(times_seconds, config)
     elevations_deg, visible = _visibility(
         positions_m,
@@ -131,6 +159,37 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         times_seconds,
         config.solar_declination_deg,
     )
+    return positions_m, elevations_deg, illuminated, visible
+
+
+def active_satellite_counts(config: SimulationConfig) -> NDArray[np.int64]:
+    """Retourne le nombre de satellites actifs à chaque instant.
+
+    Cette voie légère évite de calculer les puissances et les énergies lors de
+    la recherche du nombre de satellites requis.
+    """
+    times_seconds = _sample_times(config)
+    _, _, illuminated, visible = _satellite_activity(times_seconds, config)
+    return np.count_nonzero(illuminated & visible, axis=1)
+
+
+def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
+    """Simule les orbites et estime la puissance et l'énergie livrées.
+
+    Args:
+        config: Paramètres de la mission, de la constellation et du rendement.
+
+    Returns:
+        Résultats à chaque instant, incluant la position, la visibilité et
+        l'énergie cumulée de chaque satellite.
+    """
+    times_seconds = _sample_times(config)
+    (
+        positions_m,
+        elevations_deg,
+        illuminated,
+        visible,
+    ) = _satellite_activity(times_seconds, config)
     active = illuminated & visible
 
     power_per_active_satellite_kw = (

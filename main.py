@@ -17,6 +17,7 @@ from lunar_power.simulation import simulate
 
 
 def parse_args() -> argparse.Namespace:
+    """Construit et analyse les options de ligne de commande."""
     parser = argparse.ArgumentParser(
         description="Simule la production d'énergie de satellites miroirs lunaires."
     )
@@ -49,6 +50,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
+    """Lance les analyses et produit les graphes et le classeur de résultats."""
     args = parse_args()
     config = SimulationConfig(
         duration_days=args.days,
@@ -71,8 +73,18 @@ def main() -> None:
     workbook_path = args.output_dir / "simulation_lunaire.xlsx"
     write_plot(result, config, plot_path)
     write_efficiency_plot(efficiency_study, config, efficiency_plot_path)
-    write_satellite_count_plot(satellite_count_study, satellite_count_plot_path)
-    write_workbook(result, config, satellite_count_study, workbook_path)
+    write_satellite_count_plot(
+        satellite_count_study,
+        config,
+        satellite_count_plot_path,
+    )
+    write_workbook(
+        result,
+        config,
+        efficiency_study,
+        satellite_count_study,
+        workbook_path,
+    )
 
     print(f"Puissance moyenne : {result.total_power_kw.mean():.1f} kW")
     print(f"Puissance minimale : {result.total_power_kw.min():.1f} kW")

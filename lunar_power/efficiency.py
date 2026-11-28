@@ -9,7 +9,10 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lunar_power.config import SimulationConfig
-from lunar_power.simulation import SimulationResult, simulate
+from lunar_power.simulation import (
+    SimulationResult,
+    active_satellite_counts,
+)
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -18,7 +21,11 @@ BoolArray = NDArray[np.bool_]
 
 @dataclass(frozen=True)
 class EfficiencyStudy:
-    """Mesures de production pour chaque rendement entier de 1 à 100 %."""
+    """Mesures de production pour chaque rendement entier de 1 à 100 %.
+
+    Les champs de puissance sont en kW, l'énergie en kWh et la couverture en
+    pourcentage des instants simulés.
+    """
 
     efficiencies_percent: IntArray
     minimum_power_kw: FloatArray
@@ -33,7 +40,11 @@ class EfficiencyStudy:
 
 @dataclass(frozen=True)
 class SatelliteCountStudy:
-    """Nombre de satellites requis selon le rendement global."""
+    """Minimum de satellites et activité mesurés pour chaque rendement.
+
+    Une valeur nulle dans ``minimum_satellite_count`` signifie que la cible
+    n'a pas été atteinte avant la limite de recherche.
+    """
 
     efficiencies_percent: IntArray
     minimum_satellite_count: IntArray
@@ -50,8 +61,19 @@ def study_efficiency(
 ) -> EfficiencyStudy:
     """Évalue l'effet du rendement sur la puissance et l'énergie livrées.
 
+    Le rendement agit linéairement dans le modèle : on réutilise donc les
+    états géométriques de la simulation et on calcule les 100 scénarios sans
+    recalculer les orbites.
+
     L'optimum retenu est le rendement entier le plus faible qui maintient la
     puissance au-dessus de la cible à chaque instant échantillonné.
+
+    Args:
+        result: Géométrie et états de la constellation simulée.
+        config: Paramètres physiques et cible de puissance.
+
+    Returns:
+        Statistiques de puissance, d'énergie et de continuité pour 1–100 %.
     """
     efficiencies = np.arange(1, 101, dtype=np.int64)
     active_satellite_count = result.active.sum(axis=1)
@@ -111,11 +133,23 @@ def study_satellite_counts(
     config: SimulationConfig,
     maximum_satellites: int = 128,
 ) -> SatelliteCountStudy:
-    """Cherche la plus petite constellation qui garantit la cible pour chaque
-    rendement entier de 1 à 100 %.
+    """Cherche le premier nombre de satellites garantissant la cible.
 
-    La recherche s'arrête dès qu'un nombre suffisant de satellites a été trouvé
-    pour tous les rendements.
+    Chaque candidat est réparti sur les plans polaires puis évalué aux mêmes
+    instants. La recherche s'arrête dès que tous les rendements de 1 à 100 %
+    ont un candidat suffisant, ou lorsque ``maximum_satellites`` est atteint.
+
+    Args:
+        config: Durée, pas de temps, rendement utilisé pour la couverture
+            complémentaire et cible de puissance.
+        maximum_satellites: Dernière taille de constellation testée au maximum.
+
+    Returns:
+        Minimum trouvé pour chaque rendement et statistiques d'activité des
+        constellations effectivement testées.
+
+    Raises:
+        ValueError: Si la limite de recherche n'est pas positive.
     """
     if maximum_satellites < 1:
         raise ValueError("La limite de recherche doit être positive.")
@@ -133,8 +167,7 @@ def study_satellite_counts(
 
     for satellite_count in range(1, maximum_satellites + 1):
         candidate_config = replace(config, satellite_count=satellite_count)
-        candidate = simulate(candidate_config)
-        active_counts = candidate.active.sum(axis=1)
+        active_counts = active_satellite_counts(candidate_config)
         minimum_active = int(active_counts.min())
         tested_counts.append(satellite_count)
         minimum_active_counts.append(minimum_active)
