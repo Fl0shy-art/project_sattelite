@@ -2,7 +2,7 @@
 
 ## Rôle
 
-Produit les trois figures PNG de l'application. Le backend non interactif
+Produit les quatre figures PNG de l'application. Le backend non interactif
 `Agg` permet de générer les images en ligne de commande sans écran.
 
 - `write_plot` : plage quotidienne min.–max., moyenne quotidienne,
@@ -13,6 +13,8 @@ Produit les trois figures PNG de l'application. Le backend non interactif
   fonction du rendement, consommation, seuil calculé et rendement entier conseillé.
 - `write_satellite_count_plot` : nombre minimal de satellites requis pour
   couvrir la consommation en fonction du rendement, avec repères à 1 %, 10 % et 100 %.
+- `write_orbit_plot` : surface lunaire, trajectoires 3D et liens des satellites
+  actifs vers le pôle Sud au dernier instant.
 
 Les valeurs calculées et celles du classeur conservent leur précision complète.
 Le formatage des axes est uniquement visuel : séparateurs de milliers et

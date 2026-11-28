@@ -28,14 +28,15 @@ class SimulationTests(unittest.TestCase):
         self.assertTrue(
             np.all(self.result.power_by_satellite_kw[~self.result.active] == 0)
         )
-        active_power = self.result.power_by_satellite_kw[self.result.active]
-        expected_power = (
-            self.config.solar_irradiance_w_m2
-            * self.config.mirror_area_m2
-            * self.config.system_efficiency
-            / 1_000
+        np.testing.assert_allclose(
+            self.result.power_by_satellite_kw,
+            self.result.power_by_satellite_at_full_efficiency_kw
+            * self.config.system_efficiency,
         )
-        self.assertTrue(np.all(active_power == expected_power))
+        self.assertGreater(
+            self.result.total_power_kw.max(),
+            self.config.panel_rated_power_kw,
+        )
 
     def test_cumulative_energy_matches_sampled_power(self) -> None:
         expected_energy = np.sum(
@@ -116,25 +117,17 @@ class SimulationTests(unittest.TestCase):
     def test_satellite_count_study_finds_minimums_by_efficiency(self) -> None:
         study = study_satellite_counts(self.config, maximum_satellites=12)
 
-        self.assertEqual(study.efficiencies_percent[9], 10)
-        minimum_count = int(study.minimum_satellite_count[9])
+        self.assertEqual(study.efficiencies_percent[99], 100)
+        minimum_count = int(study.minimum_satellite_count[99])
         self.assertGreater(minimum_count, 0)
-        power_per_active_satellite_at_ten_percent = (
-            self.config.solar_irradiance_w_m2
-            * self.config.mirror_area_m2
-            / 1_000
-            * 0.1
-        )
-        minimum_power = (
-            study.minimum_active_satellites[minimum_count - 1]
-            * power_per_active_satellite_at_ten_percent
-        )
+        minimum_power = study.minimum_power_at_full_efficiency_kw[
+            minimum_count - 1
+        ]
         self.assertGreaterEqual(minimum_power, self.config.base_load_kw)
         if minimum_count > 1:
-            previous_count_minimum_power = (
-                study.minimum_active_satellites[minimum_count - 2]
-                * power_per_active_satellite_at_ten_percent
-            )
+            previous_count_minimum_power = study.minimum_power_at_full_efficiency_kw[
+                minimum_count - 2
+            ]
             self.assertLess(
                 previous_count_minimum_power,
                 self.config.base_load_kw,
@@ -148,10 +141,10 @@ class SimulationTests(unittest.TestCase):
         config = SimulationConfig()
         study = study_efficiency(simulate(config), config)
 
-        self.assertAlmostEqual(study.minimum_required_percent, 9.184, places=2)
-        self.assertEqual(study.optimal_efficiency_percent, 10)
-        self.assertFalse(study.load_met_continuously[8])
-        self.assertTrue(study.load_met_continuously[9])
+        self.assertAlmostEqual(study.minimum_required_percent, 79.359, places=2)
+        self.assertEqual(study.optimal_efficiency_percent, 80)
+        self.assertFalse(study.load_met_continuously[78])
+        self.assertTrue(study.load_met_continuously[79])
 
 
 if __name__ == "__main__":

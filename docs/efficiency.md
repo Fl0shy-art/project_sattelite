@@ -4,14 +4,14 @@
 
 Calcule deux études sans modifier la géométrie de référence :
 
-- `study_efficiency(result, config)` réutilise les états actifs du résultat
-  fourni. Comme le rendement agit linéairement, il évalue les rendements entiers
-  de 1 à 100 % sans refaire la propagation orbitale. Il rapporte puissance
-  minimale, moyenne et maximale, énergie totale, couverture de la consommation
-  et continuité.
+- `study_efficiency(result, config)` réutilise la puissance optique calculée du
+  résultat fourni. Comme le rendement global agit linéairement, il évalue les
+  rendements entiers de 1 à 100 % sans refaire la propagation orbitale. Il
+  rapporte puissance minimale, moyenne et maximale, énergie totale, couverture
+  de la consommation et continuité.
 - `study_satellite_counts(config, maximum_satellites=128)` génère les
-  constellations par taille croissante et utilise
-  `active_satellite_counts` pour éviter de calculer des sorties inutiles.
+  constellations par taille croissante, calcule leur puissance optique et
+  mémorise la puissance minimale au rendement global de 100 %.
   Elle mémorise le premier nombre couvrant la charge pour chaque rendement
   et s'arrête lorsque les 100 valeurs sont couvertes, ou à la limite fournie.
 

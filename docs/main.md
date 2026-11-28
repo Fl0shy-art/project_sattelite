@@ -21,8 +21,8 @@ classeur.
 
 Le programme affiche la puissance produite, les énergies produite et
 consommée, leur bilan net, le taux de couverture de la demande et les minimums
-de satellites à 1 %, 10 % et 100 %. Les valeurs détaillées sont dans le
-classeur.
+de satellites à 1 %, 10 % et 100 %. Il crée quatre graphiques, dont les
+trajectoires orbitales 3D, et le classeur de résultats.
 
 ## Exemple
 

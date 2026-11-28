@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from lunar_power.config import SimulationConfig
 from lunar_power.simulation import (
     SimulationResult,
-    active_satellite_counts,
+    satellite_power_potential,
 )
 
 FloatArray = NDArray[np.float64]
@@ -52,6 +52,7 @@ class SatelliteCountStudy:
     minimum_active_satellites: IntArray
     average_active_satellites: FloatArray
     maximum_active_satellites: IntArray
+    minimum_power_at_full_efficiency_kw: FloatArray
     load_coverage_at_configured_efficiency_percent: FloatArray
 
 
@@ -76,13 +77,11 @@ def study_efficiency(
         Statistiques de puissance, d'énergie et de continuité pour 1–100 %.
     """
     efficiencies = np.arange(1, 101, dtype=np.int64)
-    active_satellite_count = result.active.sum(axis=1)
-    power_per_satellite_at_100_percent = (
-        config.solar_irradiance_w_m2 * config.mirror_area_m2 / 1_000.0
+    power_at_full_efficiency = (
+        result.power_by_satellite_at_full_efficiency_kw.sum(axis=1)
     )
     power_by_efficiency = (
-        active_satellite_count[:, None]
-        * power_per_satellite_at_100_percent
+        power_at_full_efficiency[:, None]
         * efficiencies[None, :]
         / 100.0
     )
@@ -98,14 +97,14 @@ def study_efficiency(
         (power_by_efficiency >= config.base_load_kw).mean(axis=0) * 100.0
     )
 
-    minimum_active_satellites = int(active_satellite_count.min())
-    if minimum_active_satellites == 0:
+    minimum_power_at_full_efficiency = float(power_at_full_efficiency.min())
+    if minimum_power_at_full_efficiency == 0:
         minimum_required_percent = None
         optimal_efficiency_percent = None
     else:
         minimum_required_percent = (
             config.base_load_kw
-            / (power_per_satellite_at_100_percent * minimum_active_satellites)
+            / minimum_power_at_full_efficiency
             * 100.0
         )
         if minimum_required_percent > 100.0:
@@ -160,31 +159,29 @@ def study_satellite_counts(
     minimum_active_counts: list[int] = []
     average_active_counts: list[float] = []
     maximum_active_counts: list[int] = []
+    minimum_power_at_full_efficiency: list[float] = []
     coverage_at_configured_efficiency: list[float] = []
-    power_per_satellite_at_100_percent = (
-        config.solar_irradiance_w_m2 * config.mirror_area_m2 / 1_000.0
-    )
 
     for satellite_count in range(1, maximum_satellites + 1):
         candidate_config = replace(config, satellite_count=satellite_count)
-        active_counts = active_satellite_counts(candidate_config)
+        active, power_potential = satellite_power_potential(candidate_config)
+        active_counts = active.sum(axis=1)
+        total_power_at_full_efficiency = power_potential.sum(axis=1)
         minimum_active = int(active_counts.min())
         tested_counts.append(satellite_count)
         minimum_active_counts.append(minimum_active)
         average_active_counts.append(float(active_counts.mean()))
         maximum_active_counts.append(int(active_counts.max()))
-        configured_power = (
-            active_counts
-            * power_per_satellite_at_100_percent
-            * config.system_efficiency
+        minimum_power_at_full_efficiency.append(
+            float(total_power_at_full_efficiency.min())
         )
+        configured_power = total_power_at_full_efficiency * config.system_efficiency
         coverage_at_configured_efficiency.append(
             float((configured_power >= config.base_load_kw).mean() * 100.0)
         )
 
         minimum_power = (
-            minimum_active
-            * power_per_satellite_at_100_percent
+            total_power_at_full_efficiency.min()
             * efficiencies
             / 100.0
         )
@@ -210,6 +207,10 @@ def study_satellite_counts(
         maximum_active_satellites=np.asarray(
             maximum_active_counts,
             dtype=np.int64,
+        ),
+        minimum_power_at_full_efficiency_kw=np.asarray(
+            minimum_power_at_full_efficiency,
+            dtype=np.float64,
         ),
         load_coverage_at_configured_efficiency_percent=np.asarray(
             coverage_at_configured_efficiency,

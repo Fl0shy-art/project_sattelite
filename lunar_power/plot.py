@@ -13,7 +13,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.ticker import FuncFormatter, MaxNLocator, MultipleLocator
 
-from lunar_power.config import SimulationConfig
+from lunar_power.config import MOON_RADIUS_M, SimulationConfig
 from lunar_power.efficiency import EfficiencyStudy, SatelliteCountStudy
 from lunar_power.simulation import SimulationResult
 
@@ -332,5 +332,94 @@ def write_satellite_count_plot(
         verticalalignment="bottom",
         fontsize=8,
     )
+    figure.savefig(path, dpi=220, facecolor="white")
+    plt.close(figure)
+
+
+def write_orbit_plot(
+    result: SimulationResult,
+    config: SimulationConfig,
+    path: Path,
+) -> None:
+    """Trace la Lune et les trajectoires 3D des satellites simulés."""
+    positions_km = result.positions_m / 1_000.0
+    moon_radius_km = MOON_RADIUS_M / 1_000.0
+    figure = plt.figure(figsize=(10, 8), constrained_layout=True)
+    axis = figure.add_subplot(projection="3d")
+    sphere_angles = np.linspace(0.0, 2.0 * np.pi, 32)
+    polar_angles = np.linspace(0.0, np.pi, 24)
+    moon_x = moon_radius_km * np.outer(
+        np.cos(sphere_angles),
+        np.sin(polar_angles),
+    )
+    moon_y = moon_radius_km * np.outer(
+        np.sin(sphere_angles),
+        np.sin(polar_angles),
+    )
+    moon_z = moon_radius_km * np.outer(
+        np.ones_like(sphere_angles),
+        np.cos(polar_angles),
+    )
+    axis.plot_surface(
+        moon_x,
+        moon_y,
+        moon_z,
+        color="#C9D0D8",
+        alpha=0.55,
+        linewidth=0,
+        shade=True,
+    )
+    axis.scatter(
+        [0.0],
+        [0.0],
+        [-moon_radius_km],
+        color="#202A35",
+        marker="*",
+        s=100,
+        label="Pôle Sud lunaire",
+    )
+
+    colors = plt.get_cmap("tab20")(
+        np.linspace(0.0, 1.0, config.satellite_count)
+    )
+    for satellite_index in range(config.satellite_count):
+        x_km = positions_km[:, satellite_index, 0]
+        y_km = positions_km[:, satellite_index, 1]
+        z_km = positions_km[:, satellite_index, 2]
+        color = colors[satellite_index]
+        axis.plot(
+            x_km,
+            y_km,
+            z_km,
+            color=color,
+            linewidth=1.2,
+            label=f"Satellite {satellite_index + 1}",
+        )
+        axis.scatter(
+            [x_km[-1]],
+            [y_km[-1]],
+            [z_km[-1]],
+            color=[color],
+            s=24,
+        )
+        if result.active[-1, satellite_index]:
+            axis.plot(
+                [x_km[-1], 0.0],
+                [y_km[-1], 0.0],
+                [z_km[-1], -moon_radius_km],
+                color="#E5A900",
+                linewidth=1.8,
+            )
+
+    extent_km = (moon_radius_km + config.altitude_m / 1_000.0) * 1.15
+    axis.set_xlim(-extent_km, extent_km)
+    axis.set_ylim(-extent_km, extent_km)
+    axis.set_zlim(-extent_km, extent_km)
+    axis.set_box_aspect((1, 1, 1))
+    axis.set_xlabel("X (km)")
+    axis.set_ylabel("Y (km)")
+    axis.set_zlabel("Z (km)")
+    axis.set_title("Orbites 3D et satellites actifs au pôle Sud lunaire")
+    axis.legend(loc="upper left", fontsize=8)
     figure.savefig(path, dpi=220, facecolor="white")
     plt.close(figure)

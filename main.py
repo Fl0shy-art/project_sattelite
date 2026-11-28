@@ -10,6 +10,7 @@ from lunar_power.efficiency import study_efficiency, study_satellite_counts
 from lunar_power.excel import write_workbook
 from lunar_power.plot import (
     write_efficiency_plot,
+    write_orbit_plot,
     write_plot,
     write_satellite_count_plot,
 )
@@ -80,6 +81,7 @@ def main() -> None:
     satellite_count_plot_path = (
         args.output_dir / "nombre_satellites_vs_rendement.png"
     )
+    orbit_plot_path = args.output_dir / "orbites_3d.png"
     workbook_path = args.output_dir / "simulation_lunaire.xlsx"
     write_plot(result, config, plot_path)
     write_efficiency_plot(efficiency_study, config, efficiency_plot_path)
@@ -88,6 +90,7 @@ def main() -> None:
         config,
         satellite_count_plot_path,
     )
+    write_orbit_plot(result, config, orbit_plot_path)
     write_workbook(
         result,
         config,
@@ -142,6 +145,7 @@ def main() -> None:
     print(f"Graphe : {plot_path}")
     print(f"Étude du rendement : {efficiency_plot_path}")
     print(f"Nombre de satellites requis : {satellite_count_plot_path}")
+    print(f"Orbites 3D : {orbit_plot_path}")
     print(f"Classeur : {workbook_path}")
 
 

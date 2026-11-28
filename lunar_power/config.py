@@ -55,8 +55,8 @@ class SimulationConfig:
     """Paramètres de mission et hypothèses du modèle.
 
     ``system_efficiency`` est un ratio entre 0 et 1 appliqué à la puissance
-    incidente ; ``base_load_kw`` représente la consommation constante de la
-    base et ``satellite_count`` peut varier indépendamment des autres paramètres.
+    électrique calculée ; ``base_load_kw`` représente la consommation constante
+    de la base et ``satellite_count`` peut varier indépendamment.
     """
 
     duration_days: int = 28
@@ -66,6 +66,9 @@ class SimulationConfig:
     minimum_elevation_deg: float = 15.0
     solar_irradiance_w_m2: float = 1_361.0
     mirror_area_m2: float = 1_600.0
+    mirror_reflectivity: float = 0.85
+    panel_area_m2: float = 602.0
+    panel_specific_power_w_m2: float = 332.0
     system_efficiency: float = 1.0
     base_load_kw: float = 200.0
     solar_declination_deg: float = 1.54
@@ -83,11 +86,36 @@ class SimulationConfig:
             raise ValueError(
                 "La durée totale doit être divisible par le pas de temps."
             )
-        if self.altitude_m <= 0 or self.mirror_area_m2 <= 0:
-            raise ValueError("L'altitude et la surface du miroir doivent être positives.")
+        if (
+            self.altitude_m <= 0
+            or self.mirror_area_m2 <= 0
+            or self.panel_area_m2 <= 0
+        ):
+            raise ValueError(
+                "L'altitude, le miroir et la surface des panneaux doivent être positifs."
+            )
+        if self.solar_irradiance_w_m2 <= 0:
+            raise ValueError("L'irradiance solaire doit être positive.")
+        if not 0 <= self.mirror_reflectivity <= 1:
+            raise ValueError("La réflectivité doit être comprise entre 0 et 1.")
+        if not 0 < self.panel_specific_power_w_m2 <= self.solar_irradiance_w_m2:
+            raise ValueError(
+                "La puissance surfacique des panneaux doit être positive et "
+                "ne pas dépasser l'irradiance solaire."
+            )
         if not 0 <= self.minimum_elevation_deg <= 90:
             raise ValueError("L'élévation minimale doit être comprise entre 0 et 90°.")
         if not 0 <= self.system_efficiency <= 1:
             raise ValueError("Le rendement global doit être compris entre 0 et 1.")
         if self.base_load_kw <= 0:
             raise ValueError("La consommation de la base doit être positive.")
+
+    @property
+    def panel_conversion_efficiency(self) -> float:
+        """Rendement électrique dérivé de la puissance surfacique nominale."""
+        return self.panel_specific_power_w_m2 / self.solar_irradiance_w_m2
+
+    @property
+    def panel_rated_power_kw(self) -> float:
+        """Puissance nominale théorique du champ PV, sans l'imposer comme plafond."""
+        return self.panel_area_m2 * self.panel_specific_power_w_m2 / 1_000.0

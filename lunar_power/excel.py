@@ -4,17 +4,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from lunar_power.config import MOON_RADIUS_M, SimulationConfig
+from lunar_power.config import MOON_RADIUS_M, SECONDS_PER_DAY, SimulationConfig
 from lunar_power.efficiency import (
     EfficiencyStudy,
     SatelliteCountStudy,
 )
 from lunar_power.simulation import SimulationResult
+
+DETAIL_INTERVAL_SECONDS = 20 * 60
 
 
 def _style_header(sheet: Worksheet) -> None:
@@ -31,6 +34,89 @@ def _fit_columns(sheet: Worksheet, max_width: int = 28) -> None:
         letter = get_column_letter(column[0].column)
         width = max(len(str(cell.value or "")) for cell in column) + 2
         sheet.column_dimensions[letter].width = min(width, max_width)
+
+
+def _detail_interval_data(
+    result: SimulationResult,
+) -> tuple[
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+]:
+    """Rééchantillonne les données par satellite aux fins de chaque tranche de 20 min."""
+    report_times = np.arange(
+        DETAIL_INTERVAL_SECONDS,
+        result.times_seconds[-1] + 1,
+        DETAIL_INTERVAL_SECONDS,
+        dtype=np.float64,
+    )
+    right_indices = np.searchsorted(result.times_seconds, report_times)
+    right_indices = np.minimum(right_indices, len(result.times_seconds) - 1)
+    left_indices = np.maximum(right_indices - 1, 0)
+    use_right = (
+        report_times - result.times_seconds[left_indices]
+        > result.times_seconds[right_indices] - report_times
+    )
+    nearest_indices = np.where(use_right, right_indices, left_indices)
+    active = result.active[nearest_indices]
+    elevations_deg = result.elevations_deg[nearest_indices]
+    azimuths_deg = result.azimuths_deg[nearest_indices]
+
+    satellite_count = result.power_by_satellite_kw.shape[1]
+    positions_m = np.empty(
+        (len(report_times), satellite_count, 3),
+        dtype=np.float64,
+    )
+    cumulative_energy = np.empty(
+        (len(report_times), satellite_count),
+        dtype=np.float64,
+    )
+    for satellite_index in range(satellite_count):
+        for coordinate_index in range(3):
+            positions_m[:, satellite_index, coordinate_index] = np.interp(
+                report_times,
+                result.times_seconds,
+                result.positions_m[:, satellite_index, coordinate_index],
+            )
+        cumulative_energy[:, satellite_index] = np.interp(
+            report_times,
+            result.times_seconds,
+            result.cumulative_energy_by_satellite_kwh[:, satellite_index],
+        )
+
+    energy_by_interval = np.diff(
+        np.vstack(
+            (
+                np.zeros((1, satellite_count), dtype=np.float64),
+                cumulative_energy,
+            )
+        ),
+        axis=0,
+    )
+    return (
+        report_times,
+        active,
+        positions_m,
+        elevations_deg,
+        azimuths_deg,
+        energy_by_interval,
+    )
+
+
+def _mission_day_and_time(time_seconds: float) -> tuple[int, str]:
+    """Formate l'instant de fin en jour de mission et heure ``HH:MM``."""
+    elapsed_seconds = int(time_seconds)
+    day = (elapsed_seconds - 1) // SECONDS_PER_DAY + 1
+    seconds_in_day = elapsed_seconds - (day - 1) * SECONDS_PER_DAY
+    if seconds_in_day == SECONDS_PER_DAY:
+        return day, "24:00"
+
+    hours, remainder = divmod(seconds_in_day, 3_600)
+    minutes = remainder // 60
+    return day, f"{hours:02d}:{minutes:02d}"
 
 
 def write_workbook(
@@ -50,8 +136,8 @@ def write_workbook(
         path: Chemin du fichier ``.xlsx`` à créer.
 
     Sheets:
-        ``Résumé``, ``Temps``, ``Satellites``, ``Rendement``,
-        ``Satellites requis`` et ``Constellations``.
+        ``Résumé``, ``Temps``, ``Détail 20 min``, ``Satellites``,
+        ``Rendement``, ``Satellites requis`` et ``Constellations``.
     """
     workbook = Workbook()
     summary = workbook.active
@@ -73,6 +159,13 @@ def write_workbook(
         ("Altitude orbitale (km)", config.altitude_m / 1_000),
         ("Rayon lunaire (km)", MOON_RADIUS_M / 1_000),
         ("Surface d'un miroir (m²)", config.mirror_area_m2),
+        ("Réflectivité du miroir (%)", config.mirror_reflectivity * 100),
+        ("Surface des panneaux PV (m²)", config.panel_area_m2),
+        (
+            "Puissance surfacique nominale PV (W/m²)",
+            config.panel_specific_power_w_m2,
+        ),
+        ("Puissance nominale PV (kW, sans plafond)", config.panel_rated_power_kw),
         ("Rendement global simulé (%)", config.system_efficiency * 100),
         ("Consommation constante de la base (kW)", config.base_load_kw),
         ("Puissance moyenne (kW)", float(total_power.mean())),
@@ -113,7 +206,14 @@ def write_workbook(
             "Critère d'optimum",
             "Plus faible rendement entier couvrant la demande en continu",
         ),
-        ("Hypothèse", "Rendement global appliqué à toute la chaîne énergétique"),
+        (
+            "Hypothèse optique",
+            "Orientation optimale du miroir et suivi du panneau vers le satellite actif le plus haut",
+        ),
+        (
+            "Limite PV",
+            "Puissance nominale informative seulement ; aucun plafond total appliqué",
+        ),
     )
     for row in summary_rows:
         summary.append(row)
@@ -154,6 +254,105 @@ def write_workbook(
         )
     _style_header(timeline)
     _fit_columns(timeline)
+
+    (
+        detail_times,
+        detail_active,
+        detail_positions_m,
+        detail_elevations,
+        detail_azimuths,
+        detail_energy,
+    ) = _detail_interval_data(result)
+    has_active_satellite = detail_active.any(axis=1)
+    principal_satellite_indices = np.argmax(
+        np.where(detail_active, detail_elevations, -np.inf),
+        axis=1,
+    )
+    principal_elevations = detail_elevations[
+        np.arange(len(detail_times)),
+        principal_satellite_indices,
+    ]
+    principal_azimuths = detail_azimuths[
+        np.arange(len(detail_times)),
+        principal_satellite_indices,
+    ]
+    principal_satellite_names = [
+        f"Sat {index + 1}" if has_active_satellite[row_index] else "Aucun"
+        for row_index, index in enumerate(principal_satellite_indices)
+    ]
+    recommended_tilt_deg = np.where(
+        has_active_satellite,
+        90.0 - principal_elevations,
+        0.0,
+    )
+    recommended_azimuth_deg = np.where(
+        has_active_satellite,
+        principal_azimuths,
+        0.0,
+    )
+    detail_sheet = workbook.create_sheet("Détail 20 min")
+    detail_headers = [
+        "Jour (fin d'intervalle)",
+        "Heure (fin d'intervalle)",
+        "Satellites actifs (fin)",
+        "Satellite principal",
+        "Inclinaison PV conseillée (°)",
+        "Azimut PV conseillé (°)",
+    ]
+    for satellite_index in range(config.satellite_count):
+        satellite = f"Sat {satellite_index + 1}"
+        detail_headers.extend(
+            (
+                f"{satellite} Actif à la fin",
+                f"{satellite} Élévation (°)",
+                f"{satellite} Azimut (°)",
+                f"{satellite} X (km)",
+                f"{satellite} Y (km)",
+                f"{satellite} Z (km)",
+                f"{satellite} Énergie envoyée pendant 20 min (kWh)",
+            )
+        )
+    detail_sheet.append(detail_headers)
+    for row_index, time_seconds in enumerate(detail_times):
+        day, hour = _mission_day_and_time(float(time_seconds))
+        row: list[int | str | float | bool] = [
+            day,
+            hour,
+            int(detail_active[row_index].sum()),
+            principal_satellite_names[row_index],
+            float(recommended_tilt_deg[row_index]),
+            float(recommended_azimuth_deg[row_index]),
+        ]
+        for satellite_index in range(config.satellite_count):
+            row.extend(
+                (
+                    bool(detail_active[row_index, satellite_index]),
+                    float(detail_elevations[row_index, satellite_index]),
+                    float(detail_azimuths[row_index, satellite_index]),
+                    float(
+                        detail_positions_m[
+                            row_index, satellite_index, 0
+                        ]
+                        / 1_000
+                    ),
+                    float(
+                        detail_positions_m[
+                            row_index, satellite_index, 1
+                        ]
+                        / 1_000
+                    ),
+                    float(
+                        detail_positions_m[
+                            row_index, satellite_index, 2
+                        ]
+                        / 1_000
+                    ),
+                    float(detail_energy[row_index, satellite_index]),
+                )
+            )
+        detail_sheet.append(row)
+    _style_header(detail_sheet)
+    _fit_columns(detail_sheet, max_width=36)
 
     details = workbook.create_sheet("Satellites")
     headers = ["Temps (h)"]
@@ -239,9 +438,6 @@ def write_workbook(
         )
     )
     maximum_tested = int(satellite_count_study.tested_satellite_count[-1])
-    power_per_satellite_at_100_percent = (
-        config.solar_irradiance_w_m2 * config.mirror_area_m2 / 1_000.0
-    )
     for index, efficiency_percent in enumerate(
         satellite_count_study.efficiencies_percent
     ):
@@ -255,8 +451,9 @@ def write_workbook(
                 ]
             )
             minimum_power = (
-                min_active
-                * power_per_satellite_at_100_percent
+                satellite_count_study.minimum_power_at_full_efficiency_kw[
+                    satellite_count - 1
+                ]
                 * int(efficiency_percent)
                 / 100.0
             )
@@ -297,8 +494,7 @@ def write_workbook(
         satellite_count_study.tested_satellite_count
     ):
         minimum_power = (
-            satellite_count_study.minimum_active_satellites[index]
-            * power_per_satellite_at_100_percent
+            satellite_count_study.minimum_power_at_full_efficiency_kw[index]
             * config.system_efficiency
         )
         constellation_sheet.append(

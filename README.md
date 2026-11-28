@@ -14,22 +14,23 @@ pôle Sud lunaire.
   de phase de 45° entre les plans.
 - Simulation de 28 jours, échantillonnée toutes les 5 minutes.
 - Irradiance solaire de 1 361 W/m² et miroir de 1 600 m² par satellite.
-- Rendement global de 100 % dans la simulation par défaut. Ce rendement
-  regroupe les pertes optiques, de transfert et de conversion.
+- Réflectivité du miroir de 85 %. Le modèle oriente idéalement le miroir pour
+  réfléchir la lumière vers le pôle Sud et tient compte de l'incidence sur le
+  miroir et le panneau.
+- Rendement PV estimé par `332 / 1 361`, à partir de la puissance surfacique
+  du schéma. Le rendement global supplémentaire vaut 100 % par défaut.
+- Champ PV de 602 m², soit 199,864 kW nominaux. Sur demande, cette puissance
+  nominale est informative et n'est pas appliquée comme plafond total.
 - Un satellite contribue lorsqu'il est éclairé et visible depuis le site avec
   une élévation minimale de 15°.
 
-Le calcul suppose que chaque miroir peut suivre le Soleil et diriger toute sa
-puissance vers la base, sans pertes de faisceau ni contrainte de pointage. La
-base est maintenant modélisée avec une consommation constante de 200 kW, valeur
-de référence choisie pour l'étude et non une mesure réelle de ses besoins. Le
-schéma fourni indique 602 m² de panneaux à 332 W/m², soit environ 199,9 kW de
-production nominale ; cette donnée concerne la production, pas la consommation,
-et la capacité des panneaux n'est pas encore modélisée séparément. La
-simulation ne modélise pas le relief du cratère, les perturbations orbitales,
-le stockage d'énergie, ni les limites thermiques ou mécaniques. Une puissance
-produite inférieure à la charge est signalée comme un déficit, sans supposer de
-batterie pour le compenser.
+La base est modélisée avec une consommation constante de 200 kW, valeur de
+référence et non mesure réelle de ses besoins. Le panneau est supposé pouvoir
+s'orienter vers le satellite actif le plus haut ; le modèle ne représente ni la
+dispersion du faisceau, ni les contraintes mécaniques/thermiques, ni le relief,
+les perturbations orbitales ou le stockage. La puissance calculée peut dépasser
+la puissance nominale PV de 199,864 kW, car aucun plafond total n'est appliqué.
+Une production inférieure à la charge est signalée comme un déficit.
 
 Une étude de sensibilité calcule également les résultats pour chaque rendement
 entier de 1 à 100 %. Le rendement minimal requis est celui qui maintient la
@@ -59,10 +60,12 @@ Les fichiers sont créés dans `output/` :
   rendement global, avec le seuil requis.
 - `nombre_satellites_vs_rendement.png` : minimum de satellites requis selon le
   rendement.
-- `simulation_lunaire.xlsx` : résumé, données temporelles et détails par
-  satellite (position, visibilité, puissance et énergie), plus une feuille
-  comparant les rendements et deux feuilles sur les constellations testées et
-  le nombre minimum requis.
+- `orbites_3d.png` : trajectoires de la constellation, la Lune et les satellites
+  actifs à la fin de la simulation.
+- `simulation_lunaire.xlsx` : résumé, données temporelles, suivi par satellite
+  à intervalles de 20 minutes (jour, heure, activité, position et énergie
+  envoyée), détails au pas de simulation, étude des rendements et feuilles sur
+  les constellations testées et le nombre minimum requis.
 
 La durée, le pas de temps et le dossier de sortie peuvent être modifiés :
 
