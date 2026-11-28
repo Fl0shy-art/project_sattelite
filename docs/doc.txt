@@ -1,0 +1,10 @@
+Objectif :
+
+Prouver que la production d'energie en kwh des 8 sattelites au tour de la lune en 2 orbite et constante (suffisante)
+
+- génerer un graphe que la production est constante par rapport au tante 
+- génerer un excel qui donne toutes les infos
+
+on suppose 100% de rendement
+sattelites : pos(x,y) t energie  
+
