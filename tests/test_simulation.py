@@ -77,6 +77,14 @@ class SimulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "consommation"):
             SimulationConfig(base_load_kw=0)
 
+    def test_non_finite_physical_parameters_are_rejected(self) -> None:
+        with self.assertRaisesRegex(ValueError, "valeur finie"):
+            SimulationConfig(altitude_m=float("nan"))
+
+    def test_satellite_price_uses_mass_and_launch_rate(self) -> None:
+        self.assertEqual(self.config.satellite_unit_price, 3_000_000_000.0)
+        self.assertEqual(self.result.unit_price_satellite, 3_000_000_000.0)
+
     def test_simulation_accepts_a_variable_satellite_count(self) -> None:
         config = SimulationConfig(
             duration_days=1,

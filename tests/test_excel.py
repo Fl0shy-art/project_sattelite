@@ -10,6 +10,7 @@ import numpy as np
 from openpyxl import load_workbook
 
 from lunar_power.config import SimulationConfig
+from lunar_power.economics import SatelliteSolution
 from lunar_power.efficiency import study_efficiency, study_satellite_counts
 from lunar_power.excel import write_workbook
 from lunar_power.simulation import simulate
@@ -23,7 +24,7 @@ class ExcelExportTests(unittest.TestCase):
     ) -> None:
         config = SimulationConfig(
             duration_days=1,
-            time_step_seconds=300,
+            time_step_seconds=800,
             satellite_count=2,
         )
         result = simulate(config)
@@ -31,6 +32,17 @@ class ExcelExportTests(unittest.TestCase):
         satellite_count_study = study_satellite_counts(
             config,
             maximum_satellites=2,
+        )
+        solutions = (
+            SatelliteSolution(
+                satellite_count=2,
+                efficiency_percent=80,
+                unit_price=3_000_000_000.0,
+                total_price=6_000_000_000.0,
+                minimum_power_kw=200.0,
+                average_power_kw=250.0,
+                maximum_power_kw=300.0,
+            ),
         )
 
         with TemporaryDirectory() as temporary_directory:
@@ -41,6 +53,7 @@ class ExcelExportTests(unittest.TestCase):
                 efficiency_study,
                 satellite_count_study,
                 workbook_path,
+                solutions,
             )
             workbook = load_workbook(workbook_path, read_only=True, data_only=True)
             detail_sheet = workbook["Détail 20 min"]
@@ -63,17 +76,17 @@ class ExcelExportTests(unittest.TestCase):
             columns = {header: index for index, header in enumerate(headers)}
             self.assertEqual(
                 first_data_row[columns["Satellites actifs (fin)"]],
-                int(result.active[4].sum()),
+                int(result.active[1].sum()),
             )
             self.assertEqual(
                 first_data_row[columns["Sat 1 Actif à la fin"]],
-                bool(result.active[4, 0]),
+                bool(result.active[1, 0]),
             )
-            active_satellites = np.flatnonzero(result.active[4])
+            active_satellites = np.flatnonzero(result.active[1])
             if active_satellites.size:
                 principal_satellite = max(
                     active_satellites,
-                    key=lambda index: result.elevations_deg[4, index],
+                    key=lambda index: result.elevations_deg[1, index],
                 )
                 self.assertEqual(
                     first_data_row[columns["Satellite principal"]],
@@ -83,31 +96,48 @@ class ExcelExportTests(unittest.TestCase):
                     first_data_row[
                         columns["Inclinaison PV conseillée (°)"]
                     ],
-                    90.0 - result.elevations_deg[4, principal_satellite],
+                    90.0 - result.elevations_deg[1, principal_satellite],
                 )
             for coordinate_index, axis in enumerate(("X", "Y", "Z")):
                 self.assertAlmostEqual(
                     first_data_row[columns[f"Sat 1 {axis} (km)"]],
-                    result.positions_m[4, 0, coordinate_index] / 1_000,
+                    np.interp(
+                        1_200,
+                        result.times_seconds,
+                        result.positions_m[:, 0, coordinate_index],
+                    )
+                    / 1_000,
                 )
             self.assertAlmostEqual(
                 first_data_row[columns["Sat 1 Élévation (°)"]],
-                result.elevations_deg[4, 0],
+                result.elevations_deg[1, 0],
             )
             self.assertAlmostEqual(
                 first_data_row[columns["Sat 1 Azimut (°)"]],
-                result.azimuths_deg[4, 0],
+                result.azimuths_deg[1, 0],
             )
             self.assertAlmostEqual(
                 first_data_row[
                     columns["Sat 1 Énergie envoyée pendant 20 min (kWh)"]
                 ],
-                result.cumulative_energy_by_satellite_kwh[4, 0],
+                np.interp(
+                    1_200,
+                    result.times_seconds,
+                    result.cumulative_energy_by_satellite_kwh[:, 0],
+                ),
             )
 
             self.assertEqual(
                 workbook["Satellites"].max_row,
                 len(result.times_seconds) + 1,
+            )
+            solutions_sheet = workbook["Top 5 solutions"]
+            solution_row = next(
+                solutions_sheet.iter_rows(min_row=2, max_row=2, values_only=True)
+            )
+            self.assertEqual(
+                solution_row[1:5],
+                (2, 80, 3_000_000_000, 6_000_000_000),
             )
 
 

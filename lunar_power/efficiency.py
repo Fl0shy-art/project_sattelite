@@ -53,6 +53,8 @@ class SatelliteCountStudy:
     average_active_satellites: FloatArray
     maximum_active_satellites: IntArray
     minimum_power_at_full_efficiency_kw: FloatArray
+    average_power_at_full_efficiency_kw: FloatArray
+    maximum_power_at_full_efficiency_kw: FloatArray
     load_coverage_at_configured_efficiency_percent: FloatArray
 
 
@@ -160,6 +162,8 @@ def study_satellite_counts(
     average_active_counts: list[float] = []
     maximum_active_counts: list[int] = []
     minimum_power_at_full_efficiency: list[float] = []
+    average_power_at_full_efficiency: list[float] = []
+    maximum_power_at_full_efficiency: list[float] = []
     coverage_at_configured_efficiency: list[float] = []
 
     for satellite_count in range(1, maximum_satellites + 1):
@@ -174,6 +178,12 @@ def study_satellite_counts(
         maximum_active_counts.append(int(active_counts.max()))
         minimum_power_at_full_efficiency.append(
             float(total_power_at_full_efficiency.min())
+        )
+        average_power_at_full_efficiency.append(
+            float(total_power_at_full_efficiency.mean())
+        )
+        maximum_power_at_full_efficiency.append(
+            float(total_power_at_full_efficiency.max())
         )
         configured_power = total_power_at_full_efficiency * config.system_efficiency
         coverage_at_configured_efficiency.append(
@@ -210,6 +220,14 @@ def study_satellite_counts(
         ),
         minimum_power_at_full_efficiency_kw=np.asarray(
             minimum_power_at_full_efficiency,
+            dtype=np.float64,
+        ),
+        average_power_at_full_efficiency_kw=np.asarray(
+            average_power_at_full_efficiency,
+            dtype=np.float64,
+        ),
+        maximum_power_at_full_efficiency_kw=np.asarray(
+            maximum_power_at_full_efficiency,
             dtype=np.float64,
         ),
         load_coverage_at_configured_efficiency_percent=np.asarray(

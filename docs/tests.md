@@ -20,6 +20,9 @@ Les tests couvrent :
   minutes dans `test_excel.py` ;
 - le rendu du graphique orbital 3D dans `test_plot.py` ;
 - la recherche d'un minimum de satellites couvrant la consommation.
+- le prix par satellite, le rendement minimal des solutions réalisables et leur
+  classement ;
+- l'export du tableau économique et du graphique des cinq meilleures solutions.
 
 Exécution :
 

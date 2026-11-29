@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from lunar_power.config import SimulationConfig
+from lunar_power.economics import top_satellite_solutions
 from lunar_power.efficiency import study_efficiency, study_satellite_counts
 from lunar_power.excel import write_workbook
 from lunar_power.plot import (
@@ -13,6 +14,7 @@ from lunar_power.plot import (
     write_orbit_plot,
     write_plot,
     write_satellite_count_plot,
+    write_top_solutions_plot,
 )
 from lunar_power.simulation import simulate
 
@@ -74,6 +76,7 @@ def main() -> None:
         config,
         maximum_satellites=max(args.max_satellites, args.satellites),
     )
+    top_solutions = top_satellite_solutions(satellite_count_study, config)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     plot_path = args.output_dir / "production_lunaire.png"
@@ -81,6 +84,7 @@ def main() -> None:
     satellite_count_plot_path = (
         args.output_dir / "nombre_satellites_vs_rendement.png"
     )
+    top_solutions_plot_path = args.output_dir / "top_5_solutions.png"
     orbit_plot_path = args.output_dir / "orbites_3d.png"
     workbook_path = args.output_dir / "simulation_lunaire.xlsx"
     write_plot(result, config, plot_path)
@@ -90,6 +94,7 @@ def main() -> None:
         config,
         satellite_count_plot_path,
     )
+    write_top_solutions_plot(top_solutions, top_solutions_plot_path)
     write_orbit_plot(result, config, orbit_plot_path)
     write_workbook(
         result,
@@ -97,6 +102,7 @@ def main() -> None:
         efficiency_study,
         satellite_count_study,
         workbook_path,
+        top_solutions,
     )
 
     print(f"Puissance moyenne : {result.total_power_kw.mean():.1f} kW")
@@ -145,6 +151,7 @@ def main() -> None:
     print(f"Graphe : {plot_path}")
     print(f"Étude du rendement : {efficiency_plot_path}")
     print(f"Nombre de satellites requis : {satellite_count_plot_path}")
+    print(f"Top 5 des solutions : {top_solutions_plot_path}")
     print(f"Orbites 3D : {orbit_plot_path}")
     print(f"Classeur : {workbook_path}")
 

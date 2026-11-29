@@ -14,6 +14,8 @@ orbitales et la configuration immuable `SimulationConfig`.
 - `SUN_SYNODIC_PERIOD_DAYS` : période simplifiée de la direction solaire dans
   le repère lunaire.
 - `SECONDS_PER_DAY` : conversion des jours en secondes.
+- `SATELLITE_MASS_TONNES` et `LAUNCH_PRICE_PER_TONNE` : hypothèses utilisées
+  pour estimer le coût de lancement d'un satellite.
 
 ## `satellite_orbits(satellite_count)`
 
@@ -31,9 +33,12 @@ miroir, l'aire et la puissance surfacique nominale des panneaux, le rendement
 global, la consommation constante de la base (`base_load_kw`, 200 kW par
 défaut) et la déclinaison solaire. `panel_conversion_efficiency` dérive
 l'efficacité PV du rapport puissance surfacique/irradiance ;
-`panel_rated_power_kw` rapporte la puissance nominale sans imposer de plafond.
-La charge doit être strictement positive.
+`panel_rated_power_kw` rapporte la puissance nominale sans imposer de plafond ;
+`satellite_unit_price` estime le prix du lancement d'un satellite à partir des
+constantes de masse et de tarif. Avec les valeurs actuelles, ce prix est de
+3 000 000 000 unités monétaires par satellite (la devise n'est pas spécifiée).
 
-`__post_init__` vérifie les valeurs positives, les rendements/réflectivité entre
-0 et 1, l'élévation entre 0° et 90°, et la divisibilité exacte de la durée par
-le pas.
+`__post_init__` rejette également les paramètres flottants non finis, vérifie
+les valeurs positives, les rendements/réflectivité entre 0 et 1, l'élévation
+entre 0° et 90°, et la divisibilité exacte de la durée par le pas. La charge
+doit être strictement positive.

@@ -29,6 +29,9 @@
   trouvé de solution.
 - **Constellations** : nombre testé, activité min./moy./max. et couverture au
   rendement configuré.
+- **Top 5 solutions** : jusqu'à cinq constellations qui couvrent la demande en
+  continu, avec prix unitaire/total, rendement minimal requis et puissances
+  minimale, moyenne et maximale.
 
 Les feuilles ont des en-têtes en gras, un filtre et des colonnes ajustées. Les
 fonctions `_style_header` et `_fit_columns` partagent ces règles de présentation.

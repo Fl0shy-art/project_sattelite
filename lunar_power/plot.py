@@ -14,6 +14,7 @@ from matplotlib.axes import Axes
 from matplotlib.ticker import FuncFormatter, MaxNLocator, MultipleLocator
 
 from lunar_power.config import MOON_RADIUS_M, SimulationConfig
+from lunar_power.economics import SatelliteSolution
 from lunar_power.efficiency import EfficiencyStudy, SatelliteCountStudy
 from lunar_power.simulation import SimulationResult
 
@@ -332,6 +333,68 @@ def write_satellite_count_plot(
         verticalalignment="bottom",
         fontsize=8,
     )
+    figure.savefig(path, dpi=220, facecolor="white")
+    plt.close(figure)
+
+
+def write_top_solutions_plot(
+    solutions: tuple[SatelliteSolution, ...],
+    path: Path,
+) -> None:
+    """Compare le prix et la puissance maximale des meilleures solutions."""
+    figure, axis = plt.subplots(figsize=(10, 6), constrained_layout=True)
+    if not solutions:
+        axis.text(
+            0.5,
+            0.5,
+            "Aucune solution ne couvre la charge dans la limite testée.",
+            horizontalalignment="center",
+            verticalalignment="center",
+            transform=axis.transAxes,
+        )
+        axis.set_axis_off()
+    else:
+        prices_millions = np.asarray(
+            [solution.total_price / 1_000_000 for solution in solutions],
+            dtype=np.float64,
+        )
+        maximum_powers = np.asarray(
+            [solution.maximum_power_kw for solution in solutions],
+            dtype=np.float64,
+        )
+        efficiencies = np.asarray(
+            [solution.efficiency_percent for solution in solutions],
+            dtype=np.float64,
+        )
+        scatter = axis.scatter(
+            prices_millions,
+            maximum_powers,
+            c=efficiencies,
+            cmap="viridis",
+            s=80,
+            edgecolors="white",
+            linewidths=0.8,
+        )
+        for solution, price, power in zip(
+            solutions,
+            prices_millions,
+            maximum_powers,
+            strict=True,
+        ):
+            axis.annotate(
+                f"{solution.satellite_count} sat. — {solution.efficiency_percent} %",
+                (price, power),
+                xytext=(5, 5),
+                textcoords="offset points",
+                fontsize=8,
+            )
+        colorbar = figure.colorbar(scatter, ax=axis)
+        colorbar.set_label("Rendement minimal requis (%)")
+        axis.set_xlabel("Prix total estimé (millions d'unités monétaires)")
+        axis.set_ylabel("Puissance maximale (kW)")
+        axis.set_title("Top des constellations couvrant la charge en continu")
+        _style_axis(axis)
+
     figure.savefig(path, dpi=220, facecolor="white")
     plt.close(figure)
 

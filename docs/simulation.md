@@ -11,7 +11,8 @@ Soleil, puis la puissance produite et consommée à chaque instant.
   forme `(instants, satellites, 3)` ; les tableaux par satellite ont la forme
   `(instants, satellites)`. Il stocke aussi l'élévation, l'azimut et la
   puissance PV avant/après rendement global, ainsi que la consommation et le
-  bilan de puissance. `net_power_kw` est la production moins la charge ;
+  bilan de puissance. `unit_price_satellite` conserve l'estimation de coût
+  unitaire issue de la configuration. `net_power_kw` est la production moins la charge ;
   `unmet_power_kw` indique le déficit lorsqu'il est positif.
 - `simulate(config)` réalise le calcul complet. L'énergie de chaque intervalle
   est intégrée par trapèzes, puis cumulée.

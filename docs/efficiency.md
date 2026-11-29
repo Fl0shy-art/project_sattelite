@@ -11,7 +11,8 @@ Calcule deux études sans modifier la géométrie de référence :
   de la consommation et continuité.
 - `study_satellite_counts(config, maximum_satellites=128)` génère les
   constellations par taille croissante, calcule leur puissance optique et
-  mémorise la puissance minimale au rendement global de 100 %.
+  mémorise les puissances minimale, moyenne et maximale au rendement global de
+  100 %.
   Elle mémorise le premier nombre couvrant la charge pour chaque rendement
   et s'arrête lorsque les 100 valeurs sont couvertes, ou à la limite fournie.
 
@@ -27,3 +28,7 @@ coût minimum.
 pour chaque rendement ; `0` signifie qu'aucune solution n'a été trouvée dans la
 limite testée. Les tableaux de statistiques d'activité sont indexés par le
 nombre testé moins un : l'index `0` correspond à un satellite.
+
+Les statistiques de puissance à 100 % sont réutilisées par
+`lunar_power.economics` pour établir le rendement minimal par taille de
+constellation sans recalculer la simulation.

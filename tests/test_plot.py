@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lunar_power.config import SimulationConfig
-from lunar_power.plot import write_orbit_plot
+from lunar_power.economics import SatelliteSolution
+from lunar_power.plot import write_orbit_plot, write_top_solutions_plot
 from lunar_power.simulation import simulate
 
 
@@ -25,6 +26,25 @@ class OrbitPlotTests(unittest.TestCase):
         with TemporaryDirectory() as temporary_directory:
             plot_path = Path(temporary_directory) / "orbites_3d.png"
             write_orbit_plot(result, config, plot_path)
+
+            self.assertTrue(plot_path.is_file())
+            self.assertGreater(plot_path.stat().st_size, 0)
+
+    def test_top_solutions_plot_is_written(self) -> None:
+        solutions = (
+            SatelliteSolution(
+                satellite_count=2,
+                efficiency_percent=80,
+                unit_price=3_000_000_000.0,
+                total_price=6_000_000_000.0,
+                minimum_power_kw=200.0,
+                average_power_kw=250.0,
+                maximum_power_kw=300.0,
+            ),
+        )
+        with TemporaryDirectory() as temporary_directory:
+            plot_path = Path(temporary_directory) / "top_5_solutions.png"
+            write_top_solutions_plot(solutions, plot_path)
 
             self.assertTrue(plot_path.is_file())
             self.assertGreater(plot_path.stat().st_size, 0)

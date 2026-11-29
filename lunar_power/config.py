@@ -11,6 +11,8 @@ GRAVITATIONAL_CONSTANT = 6.67430e-11
 MOON_MASS_KG = 7.342e22
 MOON_RADIUS_M = 1.7374e6
 SUN_SYNODIC_PERIOD_DAYS = 29.53059
+SATELLITE_MASS_TONNES = 2_000.0
+LAUNCH_PRICE_PER_TONNE = 1_500_000.0
 
 
 def satellite_orbits(satellite_count: int) -> tuple[tuple[float, float], ...]:
@@ -75,6 +77,22 @@ class SimulationConfig:
 
     def __post_init__(self) -> None:
         """Refuse les valeurs incompatibles avec la grille ou le modèle."""
+        floating_point_fields = (
+            "altitude_m",
+            "minimum_elevation_deg",
+            "solar_irradiance_w_m2",
+            "mirror_area_m2",
+            "mirror_reflectivity",
+            "panel_area_m2",
+            "panel_specific_power_w_m2",
+            "system_efficiency",
+            "base_load_kw",
+            "solar_declination_deg",
+        )
+        for field_name in floating_point_fields:
+            if not math.isfinite(getattr(self, field_name)):
+                raise ValueError(f"{field_name} doit être une valeur finie.")
+
         if self.duration_days <= 0:
             raise ValueError("La durée doit être strictement positive.")
         if self.time_step_seconds <= 0:
@@ -119,3 +137,8 @@ class SimulationConfig:
     def panel_rated_power_kw(self) -> float:
         """Puissance nominale théorique du champ PV, sans l'imposer comme plafond."""
         return self.panel_area_m2 * self.panel_specific_power_w_m2 / 1_000.0
+
+    @property
+    def satellite_unit_price(self) -> float:
+        """Prix estimé d'un satellite selon sa masse et le tarif de lancement."""
+        return SATELLITE_MASS_TONNES * LAUNCH_PRICE_PER_TONNE

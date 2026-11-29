@@ -3,8 +3,8 @@
 ## Rôle
 
 Point d'entrée en ligne de commande. Il construit la configuration, lance la
-simulation et les deux études paramétriques, puis écrit les graphiques et le
-classeur.
+simulation et les études paramétriques/économiques, puis écrit les graphiques
+et le classeur.
 
 ## Fonctions
 
@@ -16,13 +16,15 @@ classeur.
   - `--max-satellites` : borne de la recherche des minimums, défaut `128`.
   - `--output-dir` : dossier des fichiers créés, défaut `output`.
 - `main()` instancie `SimulationConfig`, appelle `simulate`,
-  `study_efficiency` et `study_satellite_counts`, puis transmet leurs résultats
-  aux fonctions d'export.
+  `study_efficiency`, `study_satellite_counts` et
+  `top_satellite_solutions`, puis transmet leurs résultats aux fonctions
+  d'export.
 
 Le programme affiche la puissance produite, les énergies produite et
 consommée, leur bilan net, le taux de couverture de la demande et les minimums
-de satellites à 1 %, 10 % et 100 %. Il crée quatre graphiques, dont les
-trajectoires orbitales 3D, et le classeur de résultats.
+de satellites à 1 %, 10 % et 100 %. Il crée cinq graphiques, dont les
+trajectoires orbitales 3D et le classement des solutions, et le classeur de
+résultats.
 
 ## Exemple
 

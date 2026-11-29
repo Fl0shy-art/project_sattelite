@@ -35,8 +35,9 @@ Une production inférieure à la charge est signalée comme un déficit.
 Une étude de sensibilité calcule également les résultats pour chaque rendement
 entier de 1 à 100 %. Le rendement minimal requis est celui qui maintient la
 puissance au-dessus de 200 kW pendant toute la simulation. L'optimum affiché
-est le plus petit rendement entier satisfaisant ce critère ; il ne représente
-pas une optimisation économique, faute de modèle de coûts.
+est le plus petit rendement entier satisfaisant ce critère. Le classement
+économique séparé ne considère que le coût estimé de lancement ; il ne modélise
+pas les coûts de fabrication, d'exploitation ni les autres dépenses de mission.
 
 La consommation peut être changée avec `--base-load-kw`. Le nombre de
 satellites est configurable. La recherche teste les constellations de 1 jusqu'à
@@ -60,12 +61,14 @@ Les fichiers sont créés dans `output/` :
   rendement global, avec le seuil requis.
 - `nombre_satellites_vs_rendement.png` : minimum de satellites requis selon le
   rendement.
+- `top_5_solutions.png` : prix total et puissance maximale des cinq solutions
+  les moins coûteuses couvrant la consommation en continu.
 - `orbites_3d.png` : trajectoires de la constellation, la Lune et les satellites
   actifs à la fin de la simulation.
 - `simulation_lunaire.xlsx` : résumé, données temporelles, suivi par satellite
-  à intervalles de 20 minutes (jour, heure, activité, position et énergie
-  envoyée), détails au pas de simulation, étude des rendements et feuilles sur
-  les constellations testées et le nombre minimum requis.
+  à   intervalles de 20 minutes (jour, heure, activité, position et énergie
+  envoyée), détails au pas de simulation, étude des rendements, constellations
+  testées et classement des cinq solutions économiques.
 
 La durée, le pas de temps et le dossier de sortie peuvent être modifiés :
 

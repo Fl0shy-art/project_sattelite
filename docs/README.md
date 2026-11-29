@@ -84,7 +84,7 @@ python main.py --days 28 --step-seconds 300 --satellites 8 \
 
 ## Fichiers générés
 
-Le dossier `output/` contient quatre graphiques PNG et un classeur Excel.
+Le dossier `output/` contient cinq graphiques PNG et un classeur Excel.
 Le classeur présente la simulation choisie, le suivi des satellites par
 intervalles de 20 minutes, les séries détaillées au pas de simulation, le
 balayage de rendement et les constellations candidates.
@@ -100,9 +100,11 @@ Ces fichiers étant reproductibles, `output/` est ignoré par Git.
 | [`lunar_power/config.py`](../lunar_power/config.py) | Constantes, configuration et répartition orbitale | [config.md](config.md) |
 | [`lunar_power/simulation.py`](../lunar_power/simulation.py) | Positions, visibilité, éclairage, puissance et énergie | [simulation.md](simulation.md) |
 | [`lunar_power/efficiency.py`](../lunar_power/efficiency.py) | Balayages de rendement et de nombre de satellites | [efficiency.md](efficiency.md) |
+| [`lunar_power/economics.py`](../lunar_power/economics.py) | Classement des solutions réalisables selon leur prix et leur puissance | [economics.md](economics.md) |
 | [`lunar_power/excel.py`](../lunar_power/excel.py) | Export des résultats Excel | [excel.md](excel.md) |
 | [`lunar_power/plot.py`](../lunar_power/plot.py) | Graphiques PNG | [plot.md](plot.md) |
 | [`tests/test_simulation.py`](../tests/test_simulation.py) | Tests des invariants et des balayages | [tests.md](tests.md) |
+| [`tests/test_economics.py`](../tests/test_economics.py) | Vérification du classement des solutions économiques | [tests.md](tests.md) |
 | [`tests/test_excel.py`](../tests/test_excel.py) | Vérification du classeur et de ses lignes 20 min | [tests.md](tests.md) |
 | [`tests/test_plot.py`](../tests/test_plot.py) | Vérification du graphique orbital 3D | [tests.md](tests.md) |
 | [`requirements.txt`](../requirements.txt) | Dépendances Python | [requirements.md](requirements.md) |

@@ -11,6 +11,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from lunar_power.config import MOON_RADIUS_M, SECONDS_PER_DAY, SimulationConfig
+from lunar_power.economics import SatelliteSolution
 from lunar_power.efficiency import (
     EfficiencyStudy,
     SatelliteCountStudy,
@@ -66,26 +67,25 @@ def _detail_interval_data(
     azimuths_deg = result.azimuths_deg[nearest_indices]
 
     satellite_count = result.power_by_satellite_kw.shape[1]
-    positions_m = np.empty(
-        (len(report_times), satellite_count, 3),
-        dtype=np.float64,
+    left_times = result.times_seconds[left_indices]
+    right_times = result.times_seconds[right_indices]
+    interpolation_weight = np.divide(
+        report_times - left_times,
+        right_times - left_times,
+        out=np.zeros_like(report_times),
+        where=right_times != left_times,
     )
-    cumulative_energy = np.empty(
-        (len(report_times), satellite_count),
-        dtype=np.float64,
-    )
-    for satellite_index in range(satellite_count):
-        for coordinate_index in range(3):
-            positions_m[:, satellite_index, coordinate_index] = np.interp(
-                report_times,
-                result.times_seconds,
-                result.positions_m[:, satellite_index, coordinate_index],
-            )
-        cumulative_energy[:, satellite_index] = np.interp(
-            report_times,
-            result.times_seconds,
-            result.cumulative_energy_by_satellite_kwh[:, satellite_index],
+    positions_m = result.positions_m[left_indices] + (
+        result.positions_m[right_indices] - result.positions_m[left_indices]
+    ) * interpolation_weight[:, None, None]
+    cumulative_energy = (
+        result.cumulative_energy_by_satellite_kwh[left_indices]
+        + (
+            result.cumulative_energy_by_satellite_kwh[right_indices]
+            - result.cumulative_energy_by_satellite_kwh[left_indices]
         )
+        * interpolation_weight[:, None]
+    )
 
     energy_by_interval = np.diff(
         np.vstack(
@@ -125,6 +125,7 @@ def write_workbook(
     efficiency_study: EfficiencyStudy,
     satellite_count_study: SatelliteCountStudy,
     path: Path,
+    solutions: tuple[SatelliteSolution, ...] = (),
 ) -> None:
     """Enregistre les séries détaillées et les analyses dans un classeur Excel.
 
@@ -134,6 +135,7 @@ def write_workbook(
         efficiency_study: Résultats du balayage des rendements de 1 à 100 %.
         satellite_count_study: Minimum de satellites pour chaque rendement.
         path: Chemin du fichier ``.xlsx`` à créer.
+        solutions: Solutions économiques classées, si elles ont été calculées.
 
     Sheets:
         ``Résumé``, ``Temps``, ``Détail 20 min``, ``Satellites``,
@@ -156,6 +158,11 @@ def write_workbook(
         ("Durée simulée (jours)", config.duration_days),
         ("Pas de temps (secondes)", config.time_step_seconds),
         ("Nombre de satellites", config.satellite_count),
+        ("Prix estimé par satellite (unité monétaire)", result.unit_price_satellite),
+        (
+            "Prix estimé de la constellation (unité monétaire)",
+            result.unit_price_satellite * config.satellite_count,
+        ),
         ("Altitude orbitale (km)", config.altitude_m / 1_000),
         ("Rayon lunaire (km)", MOON_RADIUS_M / 1_000),
         ("Surface d'un miroir (m²)", config.mirror_area_m2),
@@ -514,5 +521,39 @@ def write_workbook(
         )
     _style_header(constellation_sheet)
     _fit_columns(constellation_sheet)
+
+    solutions_sheet = workbook.create_sheet("Top 5 solutions")
+    solutions_sheet.append(
+        (
+            "Rang",
+            "Nombre de satellites",
+            "Rendement minimal requis (%)",
+            "Prix unitaire estimé",
+            "Prix total estimé",
+            "Puissance minimale garantie (kW)",
+            "Puissance moyenne (kW)",
+            "Puissance maximale (kW)",
+        )
+    )
+    if solutions:
+        for rank, solution in enumerate(solutions, start=1):
+            solutions_sheet.append(
+                (
+                    rank,
+                    solution.satellite_count,
+                    solution.efficiency_percent,
+                    solution.unit_price,
+                    solution.total_price,
+                    solution.minimum_power_kw,
+                    solution.average_power_kw,
+                    solution.maximum_power_kw,
+                )
+            )
+    else:
+        solutions_sheet.append(
+            ("Aucune solution ne couvre la charge dans la limite testée.",)
+        )
+    _style_header(solutions_sheet)
+    _fit_columns(solutions_sheet)
 
     workbook.save(path)

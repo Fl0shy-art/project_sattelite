@@ -44,6 +44,7 @@ class SimulationResult:
     consumption_power_kw: FloatArray
     energy_consumed_by_interval_kwh: FloatArray
     cumulative_consumed_energy_kwh: FloatArray
+    unit_price_satellite: float
 
     @property
     def active(self) -> BoolArray:
@@ -345,4 +346,5 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         consumption_power_kw=consumption_power_kw,
         energy_consumed_by_interval_kwh=energy_consumed_by_interval_kwh,
         cumulative_consumed_energy_kwh=cumulative_consumed_energy_kwh,
+        unit_price_satellite=config.satellite_unit_price,
     )
