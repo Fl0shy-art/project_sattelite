@@ -12,7 +12,9 @@ la branche courante. Depuis la racine du dépôt, lance-le avec `./push.sh`.
 3. Lance les tests avec `.venv/bin/python` si disponible, sinon `python3`.
 4. Vérifie les différences, prépare les changements avec `git add -A` et affiche
    le résumé du commit.
-5. Demande un message, crée le commit puis affiche les commits en attente.
+5. Demande le texte du message de commit (avec une valeur par défaut si la
+   réponse est vide), ajoute le trailer de co-auteur, crée le commit puis
+   affiche les commits en attente.
 6. Demande une dernière confirmation avant d'envoyer explicitement
    `HEAD` vers la branche distante configurée.
 

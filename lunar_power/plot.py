@@ -20,7 +20,7 @@ from lunar_power.simulation import SimulationResult
 
 
 def _format_number(value: float, decimals: int = 0) -> str:
-    """Formate un nombre avec séparateur français des milliers et décimales."""
+    """Formate un nombre avec virgule des milliers et décimales."""
     formatted = f"{value:,.{decimals}f}"
     return formatted.replace(",", " ").replace(".", ",")
 
@@ -49,6 +49,7 @@ def write_plot(
         config: Consommation à afficher sur la courbe de puissance.
         path: Chemin du PNG à créer.
     """
+    # Préparation des séries de puissance et des statistiques par jour.
     time_days = result.times_seconds / 86_400.0
     total_power = result.total_power_kw
     coverage = (total_power >= config.base_load_kw).mean() * 100.0
@@ -76,6 +77,7 @@ def write_plot(
         daily_average[day] = samples.mean()
         daily_maximum[day] = samples.max()
 
+    # Rééchantillonnage de l'énergie cumulée aux frontières des jours.
     day_boundaries = np.arange(config.duration_days + 1, dtype=np.float64)
     cumulative_energy_at_boundaries = np.interp(
         day_boundaries * 86_400.0,
@@ -87,6 +89,7 @@ def write_plot(
         result.times_seconds,
         result.cumulative_consumed_energy_kwh,
     )
+    # Création des axes dédiés à la puissance et à l'énergie.
     figure, (power_axis, energy_axis) = plt.subplots(
         2,
         1,
@@ -95,6 +98,7 @@ def write_plot(
         constrained_layout=True,
     )
 
+    # Tracé de la plage de puissance, des moyennes et de la demande.
     power_axis.fill_between(
         day_centers,
         daily_minimum,
@@ -149,6 +153,7 @@ def write_plot(
         bbox={"boxstyle": "round,pad=0.45", "facecolor": "white", "alpha": 0.9},
     )
 
+    # Tracé des énergies cumulées produite et consommée.
     energy_axis.plot(
         day_boundaries,
         cumulative_energy_at_boundaries,
@@ -188,6 +193,7 @@ def write_plot(
     _style_axis(power_axis)
     _style_axis(energy_axis)
 
+    # Enregistrement du graphique et libération de la figure.
     figure.savefig(path, dpi=220, facecolor="white")
     plt.close(figure)
 
@@ -204,8 +210,11 @@ def write_efficiency_plot(
         config: Consommation de base et paramètres associés.
         path: Chemin du PNG à créer.
     """
+    # Création du graphique et récupération des rendements étudiés.
     figure, axis = plt.subplots(figsize=(10, 6), constrained_layout=True)
     efficiencies = study.efficiencies_percent
+
+    # Tracé des plages et courbes de puissance ainsi que de la demande.
     axis.fill_between(
         efficiencies,
         study.minimum_power_kw,
@@ -234,6 +243,8 @@ def write_efficiency_plot(
         linestyle="--",
         label=f"Demande : {_format_number(config.base_load_kw)} kW",
     )
+
+    # Ajout conditionnel des seuils réalisables à la visualisation.
     if study.minimum_required_percent is not None:
         axis.axvline(
             study.minimum_required_percent,
@@ -241,6 +252,7 @@ def write_efficiency_plot(
             linestyle=":",
             label=f"Seuil calculé : {study.minimum_required_percent:.2f} %",
         )
+
     if study.optimal_efficiency_percent is not None:
         axis.scatter(
             [study.optimal_efficiency_percent],
@@ -254,12 +266,14 @@ def write_efficiency_plot(
             label=f"Minimum entier : {study.optimal_efficiency_percent} %",
         )
 
+    # Mise en forme des axes, puis sauvegarde du graphique.
     axis.set_xlim(1, 100)
     axis.set_ylim(bottom=0)
     axis.xaxis.set_major_locator(MultipleLocator(10))
     axis.yaxis.set_major_formatter(
         FuncFormatter(lambda value, _: _format_number(value))
     )
+
     axis.yaxis.set_major_locator(MaxNLocator(nbins=7))
     axis.set_xlabel("Rendement global (%)")
     axis.set_ylabel("Puissance (kW)")
@@ -282,9 +296,11 @@ def write_satellite_count_plot(
         config: Consommation de base du modèle.
         path: Chemin du PNG à créer.
     """
+    # Préparation des résultats : zéro indique une constellation non trouvée.
     counts = study.minimum_satellite_count.astype(float)
     counts[counts == 0] = float("nan")
 
+    # Tracé du minimum de satellites requis par rendement.
     figure, axis = plt.subplots(figsize=(11, 6.5), constrained_layout=True)
     axis.step(
         study.efficiencies_percent,
@@ -305,6 +321,7 @@ def write_satellite_count_plot(
     axis.yaxis.set_major_locator(MaxNLocator(integer=True))
     _style_axis(axis)
 
+    # Annotation de quelques rendements de référence et de la limite testée.
     key_efficiencies = (1, 10, 100)
     key_counts = []
     for efficiency in key_efficiencies:
@@ -333,6 +350,7 @@ def write_satellite_count_plot(
         verticalalignment="bottom",
         fontsize=8,
     )
+    # Écriture du fichier image.
     figure.savefig(path, dpi=220, facecolor="white")
     plt.close(figure)
 
@@ -342,6 +360,7 @@ def write_top_solutions_plot(
     path: Path,
 ) -> None:
     """Compare le prix et la puissance maximale des meilleures solutions."""
+    # Création de la figure et gestion du cas sans solution réalisable.
     figure, axis = plt.subplots(figsize=(10, 6), constrained_layout=True)
     if not solutions:
         axis.text(
@@ -354,6 +373,7 @@ def write_top_solutions_plot(
         )
         axis.set_axis_off()
     else:
+        # Préparation des données et tracé des solutions disponibles.
         prices_millions = np.asarray(
             [solution.total_price / 1_000_000 for solution in solutions],
             dtype=np.float64,
@@ -395,6 +415,7 @@ def write_top_solutions_plot(
         axis.set_title("Top des constellations couvrant la charge en continu")
         _style_axis(axis)
 
+    # Enregistrement du graphique et libération de la figure.
     figure.savefig(path, dpi=220, facecolor="white")
     plt.close(figure)
 
@@ -405,12 +426,14 @@ def write_orbit_plot(
     path: Path,
 ) -> None:
     """Trace la Lune et les trajectoires 3D des satellites simulés."""
+    # Conversion des positions et initialisation de la scène 3D.
     positions_km = result.positions_m / 1_000.0
     moon_radius_km = MOON_RADIUS_M / 1_000.0
     figure = plt.figure(figsize=(10, 8), constrained_layout=True)
     axis = figure.add_subplot(projection="3d")
     sphere_angles = np.linspace(0.0, 2.0 * np.pi, 32)
     polar_angles = np.linspace(0.0, np.pi, 24)
+    # Construction et affichage de la Lune et du site d'observation.
     moon_x = moon_radius_km * np.outer(
         np.cos(sphere_angles),
         np.sin(polar_angles),
@@ -442,6 +465,7 @@ def write_orbit_plot(
         label="Pôle Sud lunaire",
     )
 
+    # Tracé des orbites, positions finales et liaisons actives.
     colors = plt.get_cmap("tab20")(
         np.linspace(0.0, 1.0, config.satellite_count)
     )
@@ -474,6 +498,7 @@ def write_orbit_plot(
                 linewidth=1.8,
             )
 
+    # Réglage des limites et annotations avant la sauvegarde.
     extent_km = (moon_radius_km + config.altitude_m / 1_000.0) * 1.15
     axis.set_xlim(-extent_km, extent_km)
     axis.set_ylim(-extent_km, extent_km)

@@ -78,6 +78,7 @@ def study_efficiency(
     Returns:
         Statistiques de puissance, d'énergie et de continuité pour 1–100 %.
     """
+    # Construction des scénarios de rendement à partir de la puissance maximale.
     efficiencies = np.arange(1, 101, dtype=np.int64)
     power_at_full_efficiency = (
         result.power_by_satellite_at_full_efficiency_kw.sum(axis=1)
@@ -88,6 +89,7 @@ def study_efficiency(
         / 100.0
     )
 
+    # Calcul des statistiques de puissance, d'énergie et de couverture.
     interval_hours = np.diff(result.times_seconds) / 3_600.0
     energy_by_interval = (
         (power_by_efficiency[:-1] + power_by_efficiency[1:])
@@ -99,6 +101,7 @@ def study_efficiency(
         (power_by_efficiency >= config.base_load_kw).mean(axis=0) * 100.0
     )
 
+    # Détermination du seuil théorique et du premier rendement entier viable.
     minimum_power_at_full_efficiency = float(power_at_full_efficiency.min())
     if minimum_power_at_full_efficiency == 0:
         minimum_required_percent = None
@@ -152,6 +155,7 @@ def study_satellite_counts(
     Raises:
         ValueError: Si la limite de recherche n'est pas positive.
     """
+    # Validation de la limite et initialisation des séries de résultats.
     if maximum_satellites < 1:
         raise ValueError("La limite de recherche doit être positive.")
 
@@ -166,11 +170,14 @@ def study_satellite_counts(
     maximum_power_at_full_efficiency: list[float] = []
     coverage_at_configured_efficiency: list[float] = []
 
+    # Évaluation successive des constellations jusqu'à couverture complète.
     for satellite_count in range(1, maximum_satellites + 1):
         candidate_config = replace(config, satellite_count=satellite_count)
         active, power_potential = satellite_power_potential(candidate_config)
         active_counts = active.sum(axis=1)
         total_power_at_full_efficiency = power_potential.sum(axis=1)
+
+        # Enregistrement des statistiques d'activité et de puissance.
         minimum_active = int(active_counts.min())
         tested_counts.append(satellite_count)
         minimum_active_counts.append(minimum_active)
@@ -190,6 +197,7 @@ def study_satellite_counts(
             float((configured_power >= config.base_load_kw).mean() * 100.0)
         )
 
+        # Enregistrement du premier nombre de satellites viable par rendement.
         minimum_power = (
             total_power_at_full_efficiency.min()
             * efficiencies
@@ -199,9 +207,12 @@ def study_satellite_counts(
             minimum_power >= config.base_load_kw
         )
         minimum_count_by_efficiency[newly_sufficient] = satellite_count
+
+        # Arrêt anticipé lorsque toutes les efficacités ont une solution.
         if np.all(minimum_count_by_efficiency > 0):
             break
 
+    # Conversion des résultats accumulés en tableaux typés.
     return SatelliteCountStudy(
         efficiencies_percent=efficiencies,
         minimum_satellite_count=minimum_count_by_efficiency,

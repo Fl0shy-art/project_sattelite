@@ -23,14 +23,18 @@ DETAIL_INTERVAL_SECONDS = 20 * 60
 
 def _style_header(sheet: Worksheet) -> None:
     """Met en évidence les en-têtes et active le filtre de la feuille."""
+    # Mise en forme de la ligne d'en-tête.
     for cell in sheet[1]:
         cell.font = Font(bold=True)
+
+    # Conservation de l'en-tête à l'écran et activation des filtres.
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
 
 
 def _fit_columns(sheet: Worksheet, max_width: int = 28) -> None:
     """Ajuste les colonnes d'après leur contenu sans dépasser ``max_width``."""
+    # Calcul de la largeur de chaque colonne à partir de son contenu.
     for column in sheet.columns:
         letter = get_column_letter(column[0].column)
         width = max(len(str(cell.value or "")) for cell in column) + 2
@@ -48,12 +52,15 @@ def _detail_interval_data(
     np.ndarray,
 ]:
     """Rééchantillonne les données par satellite aux fins de chaque tranche de 20 min."""
+    # Création des instants auxquels les données détaillées seront rapportées.
     report_times = np.arange(
         DETAIL_INTERVAL_SECONDS,
         result.times_seconds[-1] + 1,
         DETAIL_INTERVAL_SECONDS,
         dtype=np.float64,
     )
+
+    # Sélection des échantillons les plus proches pour les états et les angles.
     right_indices = np.searchsorted(result.times_seconds, report_times)
     right_indices = np.minimum(right_indices, len(result.times_seconds) - 1)
     left_indices = np.maximum(right_indices - 1, 0)
@@ -66,6 +73,7 @@ def _detail_interval_data(
     elevations_deg = result.elevations_deg[nearest_indices]
     azimuths_deg = result.azimuths_deg[nearest_indices]
 
+    # Interpolation des positions et de l'énergie cumulée aux instants demandés.
     satellite_count = result.power_by_satellite_kw.shape[1]
     left_times = result.times_seconds[left_indices]
     right_times = result.times_seconds[right_indices]
@@ -87,6 +95,7 @@ def _detail_interval_data(
         * interpolation_weight[:, None]
     )
 
+    # Conversion de l'énergie cumulée en énergie produite par intervalle.
     energy_by_interval = np.diff(
         np.vstack(
             (
@@ -108,12 +117,16 @@ def _detail_interval_data(
 
 def _mission_day_and_time(time_seconds: float) -> tuple[int, str]:
     """Formate l'instant de fin en jour de mission et heure ``HH:MM``."""
+    # Conversion de la durée écoulée en jour de mission et secondes dans ce jour.
     elapsed_seconds = int(time_seconds)
     day = (elapsed_seconds - 1) // SECONDS_PER_DAY + 1
     seconds_in_day = elapsed_seconds - (day - 1) * SECONDS_PER_DAY
+
+    # Cas particulier de la fin exacte d'une journée.
     if seconds_in_day == SECONDS_PER_DAY:
         return day, "24:00"
 
+    # Formatage de l'heure et des minutes.
     hours, remainder = divmod(seconds_in_day, 3_600)
     minutes = remainder // 60
     return day, f"{hours:02d}:{minutes:02d}"
@@ -145,6 +158,7 @@ def write_workbook(
     summary = workbook.active
     summary.title = "Résumé"
 
+    # Préparation des indicateurs communs aux feuilles du classeur.
     total_power = result.total_power_kw
     load_coverage = (total_power >= config.base_load_kw).mean() * 100
     active_count = result.active.sum(axis=1)
@@ -153,6 +167,8 @@ def write_workbook(
         if efficiency_study.optimal_efficiency_percent is not None
         else None
     )
+
+    # Écriture du résumé des paramètres et des résultats globaux.
     summary_rows = (
         ("Paramètre", "Valeur"),
         ("Durée simulée (jours)", config.duration_days),
@@ -227,6 +243,7 @@ def write_workbook(
     _style_header(summary)
     _fit_columns(summary)
 
+    # Export de la puissance, de la consommation et des énergies dans le temps.
     timeline = workbook.create_sheet("Temps")
     timeline.append(
         (
@@ -262,6 +279,7 @@ def write_workbook(
     _style_header(timeline)
     _fit_columns(timeline)
 
+    # Calcul des données rééchantillonnées et des recommandations d'orientation.
     (
         detail_times,
         detail_active,
@@ -270,6 +288,8 @@ def write_workbook(
         detail_azimuths,
         detail_energy,
     ) = _detail_interval_data(result)
+
+    # Identification du satellite principal et des angles conseillés.
     has_active_satellite = detail_active.any(axis=1)
     principal_satellite_indices = np.argmax(
         np.where(detail_active, detail_elevations, -np.inf),
@@ -361,6 +381,7 @@ def write_workbook(
     _style_header(detail_sheet)
     _fit_columns(detail_sheet, max_width=36)
 
+    # Export détaillé des positions, de la visibilité et de la production par satellite.
     details = workbook.create_sheet("Satellites")
     headers = ["Temps (h)"]
     for satellite_index in range(config.satellite_count):
@@ -405,6 +426,7 @@ def write_workbook(
     _style_header(details)
     _fit_columns(details, max_width=20)
 
+    # Export des résultats de l'étude de rendement.
     efficiency_sheet = workbook.create_sheet("Rendement")
     efficiency_sheet.append(
         (
@@ -434,6 +456,7 @@ def write_workbook(
     _style_header(efficiency_sheet)
     _fit_columns(efficiency_sheet)
 
+    # Export du nombre minimal de satellites pour chaque rendement testé.
     required_sheet = workbook.create_sheet("Satellites requis")
     required_sheet.append(
         (
@@ -451,6 +474,8 @@ def write_workbook(
         satellite_count = int(
             satellite_count_study.minimum_satellite_count[index]
         )
+
+        # Une valeur nulle indique qu'aucune constellation testée ne suffit.
         if satellite_count:
             min_active = int(
                 satellite_count_study.minimum_active_satellites[
@@ -485,6 +510,7 @@ def write_workbook(
     _style_header(required_sheet)
     _fit_columns(required_sheet)
 
+    # Comparaison des constellations testées au rendement configuré.
     constellation_sheet = workbook.create_sheet("Constellations")
     constellation_sheet.append(
         (
@@ -522,6 +548,7 @@ def write_workbook(
     _style_header(constellation_sheet)
     _fit_columns(constellation_sheet)
 
+    # Export des meilleures solutions économiques, si elles sont disponibles.
     solutions_sheet = workbook.create_sheet("Top 5 solutions")
     solutions_sheet.append(
         (
@@ -535,6 +562,8 @@ def write_workbook(
             "Puissance maximale (kW)",
         )
     )
+
+    # Écriture des solutions calculées ou du message d'absence de solution.
     if solutions:
         for rank, solution in enumerate(solutions, start=1):
             solutions_sheet.append(
@@ -556,4 +585,5 @@ def write_workbook(
     _style_header(solutions_sheet)
     _fit_columns(solutions_sheet)
 
+    # Enregistrement du classeur à l'emplacement demandé.
     workbook.save(path)

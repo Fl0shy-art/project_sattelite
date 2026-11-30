@@ -34,12 +34,17 @@ def satellite_orbits(satellite_count: int) -> tuple[tuple[float, float], ...]:
     if satellite_count < 1:
         raise ValueError("Il faut au moins un satellite.")
 
+    # Répartition du nombre de satellites entre les deux plans orbitaux.
     first_plane_count = (satellite_count + 1) // 2
     second_plane_count = satellite_count // 2
+
+    # Placement régulier des satellites dans le premier plan.
     orbits = [
         (0.0, 2 * math.pi * index / first_plane_count)
         for index in range(first_plane_count)
     ]
+
+    # Décalage d'une demi-phase dans le second plan, s'il est utilisé.
     if second_plane_count:
         orbits.extend(
             (
@@ -77,6 +82,7 @@ class SimulationConfig:
 
     def __post_init__(self) -> None:
         """Refuse les valeurs incompatibles avec la grille ou le modèle."""
+        # Vérification que tous les paramètres décimaux sont finis.
         floating_point_fields = (
             "altitude_m",
             "minimum_elevation_deg",
@@ -93,6 +99,7 @@ class SimulationConfig:
             if not math.isfinite(getattr(self, field_name)):
                 raise ValueError(f"{field_name} doit être une valeur finie.")
 
+        # Validation de la durée, du pas de temps et du nombre de satellites.
         if self.duration_days <= 0:
             raise ValueError("La durée doit être strictement positive.")
         if self.time_step_seconds <= 0:
@@ -104,6 +111,8 @@ class SimulationConfig:
             raise ValueError(
                 "La durée totale doit être divisible par le pas de temps."
             )
+
+        # Validation des dimensions et paramètres physiques.
         if (
             self.altitude_m <= 0
             or self.mirror_area_m2 <= 0
@@ -121,6 +130,8 @@ class SimulationConfig:
                 "La puissance surfacique des panneaux doit être positive et "
                 "ne pas dépasser l'irradiance solaire."
             )
+
+        # Validation des angles, rendements et exigences de la base.
         if not 0 <= self.minimum_elevation_deg <= 90:
             raise ValueError("L'élévation minimale doit être comprise entre 0 et 90°.")
         if not 0 <= self.system_efficiency <= 1:

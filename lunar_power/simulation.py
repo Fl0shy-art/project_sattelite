@@ -109,6 +109,7 @@ def _satellite_positions(
     Returns:
         Tableau de positions en mètres de forme ``(instants, satellites, 3)``.
     """
+    # Calcul du rayon orbital, de la vitesse angulaire et des phases initiales.
     orbital_radius = MOON_RADIUS_M + config.altitude_m
     angular_velocity = np.sqrt(
         GRAVITATIONAL_CONSTANT * MOON_MASS_KG / orbital_radius**3
@@ -118,6 +119,7 @@ def _satellite_positions(
     initial_anomaly = np.array([orbit[1] for orbit in orbits])
     anomaly = initial_anomaly[None, :] + angular_velocity * times_seconds[:, None]
 
+    # Conversion des anomalies en coordonnées cartésiennes.
     x = orbital_radius * np.cos(anomaly) * np.cos(raan)[None, :]
     y = orbital_radius * np.cos(anomaly) * np.sin(raan)[None, :]
     z = orbital_radius * np.sin(anomaly)
@@ -136,8 +138,12 @@ def _visibility(
     """
     south_pole = np.array((0.0, 0.0, -MOON_RADIUS_M))
     south_pole_normal = np.array((0.0, 0.0, -1.0))
+
+    # Calcul de la direction d'observation et de la distance au site.
     line_of_sight = positions_m - south_pole
     distance = np.linalg.norm(line_of_sight, axis=-1)
+
+    # Détermination des angles et application du seuil de visibilité.
     sin_elevation = np.einsum("tij,j->ti", line_of_sight, south_pole_normal)
     sin_elevation = np.clip(sin_elevation / distance, -1.0, 1.0)
     elevations_deg = np.degrees(np.arcsin(sin_elevation))
@@ -154,8 +160,11 @@ def _illumination(
     declination_deg: float,
 ) -> BoolArray:
     """Détecte l'éclairage avec l'approximation d'une ombre lunaire cylindrique."""
+    # Projection sur l'axe solaire pour distinguer l'avant et l'arrière de la Lune.
     sun = _sun_directions(times_seconds, declination_deg)
     projection = np.einsum("tij,tj->ti", positions_m, sun)
+
+    # Un satellite est éclairé s'il est devant la Lune ou hors de son ombre.
     perpendicular = positions_m - projection[..., None] * sun[:, None, :]
     distance_from_shadow_axis = np.linalg.norm(perpendicular, axis=-1)
     return (projection >= 0.0) | (distance_from_shadow_axis >= MOON_RADIUS_M)
@@ -170,6 +179,7 @@ def _satellite_activity(
     Returns:
         Positions, élévations, azimuts, éclairage et visibilité, dans cet ordre.
     """
+    # Calcul de la géométrie orbitale, puis des états vus depuis le site.
     positions_m = _satellite_positions(times_seconds, config)
     elevations_deg, azimuths_deg, visible = _visibility(
         positions_m,
@@ -191,6 +201,7 @@ def _power_potential_at_full_efficiency(
     config: SimulationConfig,
 ) -> FloatArray:
     """Estime la puissance PV par satellite avant les pertes globales."""
+    # Calcul des directions entre satellites et site lunaire.
     south_pole = np.array((0.0, 0.0, -MOON_RADIUS_M))
     south_pole_normal = np.array((0.0, 0.0, -1.0))
     line_of_sight_to_site = south_pole - positions_m
@@ -198,6 +209,7 @@ def _power_potential_at_full_efficiency(
     satellite_to_site = line_of_sight_to_site / satellite_distance[..., None]
     site_to_satellite = -satellite_to_site
 
+    # Orientation du panneau vers le satellite actif le plus haut.
     best_satellite = np.argmax(
         np.where(active, elevations_deg, -np.inf),
         axis=1,
@@ -209,6 +221,7 @@ def _power_potential_at_full_efficiency(
     ]
     panel_normal[~has_active_satellite] = south_pole_normal
 
+    # Calcul de l'orientation solaire et des incidences du miroir et du panneau.
     sun_direction = _sun_directions(
         times_seconds,
         config.solar_declination_deg,
@@ -229,6 +242,8 @@ def _power_potential_at_full_efficiency(
         np.einsum("tij,tj->ti", site_to_satellite, panel_normal),
         0.0,
     )
+
+    # Calcul de la puissance électrique et exclusion des satellites inactifs.
     reflected_power_w = (
         config.solar_irradiance_w_m2
         * config.mirror_area_m2
@@ -248,6 +263,7 @@ def satellite_power_potential(
     config: SimulationConfig,
 ) -> tuple[BoolArray, FloatArray]:
     """Calcule les satellites actifs et leur puissance sans les pertes globales."""
+    # Construction de la grille temporelle et calcul des états orbitaux.
     times_seconds = _sample_times(config)
     (
         positions_m,
@@ -257,6 +273,8 @@ def satellite_power_potential(
         visible,
     ) = _satellite_activity(times_seconds, config)
     active = illuminated & visible
+
+    # Estimation de la puissance avant application du rendement global.
     power_potential = _power_potential_at_full_efficiency(
         positions_m,
         times_seconds,
@@ -275,6 +293,8 @@ def active_satellite_counts(config: SimulationConfig) -> NDArray[np.int64]:
     """
     times_seconds = _sample_times(config)
     _, _, _, illuminated, visible = _satellite_activity(times_seconds, config)
+
+    # Comptage des satellites à la fois éclairés et visibles.
     return np.count_nonzero(illuminated & visible, axis=1)
 
 
@@ -288,6 +308,7 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         Résultats à chaque instant, incluant la position, la visibilité et
         l'énergie cumulée de chaque satellite.
     """
+    # Calcul de la grille temporelle, de la géométrie et de l'activité.
     times_seconds = _sample_times(config)
     (
         positions_m,
@@ -298,6 +319,7 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
     ) = _satellite_activity(times_seconds, config)
     active = illuminated & visible
 
+    # Calcul de la puissance avant et après prise en compte du rendement.
     power_by_satellite_at_full_efficiency_kw = _power_potential_at_full_efficiency(
         positions_m,
         times_seconds,
@@ -309,6 +331,7 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         power_by_satellite_at_full_efficiency_kw * config.system_efficiency
     )
 
+    # Intégration de la puissance pour obtenir l'énergie produite cumulée.
     interval_energy_kwh = np.zeros_like(power_by_satellite_kw)
     interval_duration_hours = np.diff(times_seconds) / 3_600.0
     interval_energy_kwh[1:] = (
@@ -317,6 +340,8 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         * interval_duration_hours[:, None]
     )
     cumulative_energy = np.cumsum(interval_energy_kwh, axis=0)
+
+    # Calcul de la consommation constante et de son énergie cumulée.
     consumption_power_kw = np.full(
         times_seconds.shape,
         config.base_load_kw,
@@ -330,6 +355,7 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
         energy_consumed_by_interval_kwh
     )
 
+    # Assemblage des séries calculées dans l'objet résultat.
     return SimulationResult(
         times_seconds=times_seconds,
         positions_m=positions_m,

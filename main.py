@@ -21,6 +21,7 @@ from lunar_power.simulation import simulate
 
 def parse_args() -> argparse.Namespace:
     """Construit et analyse les options de ligne de commande."""
+    # Déclaration des options et de leurs valeurs par défaut.
     parser = argparse.ArgumentParser(
         description=(
             "Simule la production des satellites miroirs et la consommation "
@@ -63,6 +64,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     """Lance les analyses et produit les graphes et le classeur de résultats."""
+    # Lecture des options et construction de la configuration de mission.
     args = parse_args()
     config = SimulationConfig(
         duration_days=args.days,
@@ -70,6 +72,8 @@ def main() -> None:
         satellite_count=args.satellites,
         base_load_kw=args.base_load_kw,
     )
+
+    # Exécution de la simulation et des études associées.
     result = simulate(config)
     efficiency_study = study_efficiency(result, config)
     satellite_count_study = study_satellite_counts(
@@ -78,6 +82,7 @@ def main() -> None:
     )
     top_solutions = top_satellite_solutions(satellite_count_study, config)
 
+    # Préparation des chemins puis génération des fichiers de résultats.
     args.output_dir.mkdir(parents=True, exist_ok=True)
     plot_path = args.output_dir / "production_lunaire.png"
     efficiency_plot_path = args.output_dir / "rendement_vs_puissance.png"
@@ -105,6 +110,7 @@ def main() -> None:
         top_solutions,
     )
 
+    # Affichage des indicateurs de production et de consommation.
     print(f"Puissance moyenne : {result.total_power_kw.mean():.1f} kW")
     print(f"Puissance minimale : {result.total_power_kw.min():.1f} kW")
     print(f"Énergie totale : {result.cumulative_energy_kwh[-1]:.1f} kWh")
@@ -122,6 +128,8 @@ def main() -> None:
         "Temps où la demande est satisfaite : "
         f"{(result.total_power_kw >= config.base_load_kw).mean() * 100:.1f} %"
     )
+
+    # Résumé des seuils de rendement et du nombre de satellites requis.
     for efficiency_percent in (1, 10, 100):
         required = satellite_count_study.minimum_satellite_count[
             efficiency_percent - 1
@@ -135,6 +143,8 @@ def main() -> None:
                 f"Minimum à {efficiency_percent} % non trouvé jusqu'à "
                 f"{satellite_count_study.tested_satellite_count[-1]} satellites."
             )
+
+    # Affichage des limites de couverture, puis des chemins générés.
     if efficiency_study.minimum_required_percent is None:
         print("Aucun rendement ne couvre la demande en continu.")
     elif efficiency_study.optimal_efficiency_percent is None:

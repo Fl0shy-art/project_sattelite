@@ -50,6 +50,7 @@ def top_satellite_solutions(
     if limit < 1:
         raise ValueError("La limite de solutions doit être positive.")
 
+    # Recherche du rendement entier minimal viable pour chaque constellation.
     efficiencies = np.arange(1, 101, dtype=np.int64)
     candidates: list[SatelliteSolution] = []
     for satellite_count, minimum_power, average_power, maximum_power in zip(
@@ -66,6 +67,7 @@ def top_satellite_solutions(
         if feasible_efficiencies.size == 0:
             continue
 
+        # Enregistrement de la solution avec ses statistiques mises à l'échelle.
         efficiency_percent = int(efficiencies[feasible_efficiencies[0]])
         power_scale = efficiency_percent / 100.0
         candidate_count = int(satellite_count)
@@ -81,6 +83,7 @@ def top_satellite_solutions(
             )
         )
 
+    # Classement par coût, puis application de la limite demandée.
     candidates.sort(
         key=lambda candidate: (
             candidate.total_price,
