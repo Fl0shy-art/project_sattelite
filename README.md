@@ -95,4 +95,6 @@ Depuis un terminal ouvert dans le dépôt, lance :
 Le script vérifie la branche distante, exécute les tests, affiche les fichiers
 qui seront commités, puis demande confirmation avant le commit et le push.
 Il utilise la destination configurée pour la branche courante. Les fichiers
-ignorés par Git, comme `output/` et `.venv/`, ne sont pas envoyés.
+ignorés par Git, comme `.venv/`, ne sont pas envoyés. Les graphiques et le
+classeur de l'expérience de référence dans `output/` sont suivis par Git ;
+[leur documentation](output/README.md) précise les paramètres utilisés.

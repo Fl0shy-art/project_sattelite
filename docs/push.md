@@ -20,8 +20,9 @@ la branche courante. Depuis la racine du dépôt, lance-le avec `./push.sh`.
 
 Les confirmations ont `N` par défaut. Répondre `N` au premier prompt ne change
 pas l'index. Répondre `N` au dernier prompt conserve le commit local sans faire
-de push. Les fichiers ignorés, notamment `output/` et `.venv/`, ne sont pas
-ajoutés.
+de push. Les fichiers ignorés, notamment `.venv/` et les autres éléments de
+`output/`, ne sont pas ajoutés. Les PNG, le classeur Excel et le README de
+l'expérience de référence dans `output/` sont suivis par Git.
 
 Le script n'écrase pas l'historique distant et ne force pas le push. Si aucun
 upstream n'est configuré, il s'arrête et indique la commande Git à effectuer.

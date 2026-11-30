@@ -88,7 +88,9 @@ Le dossier `output/` contient cinq graphiques PNG et un classeur Excel.
 Le classeur présente la simulation choisie, le suivi des satellites par
 intervalles de 20 minutes, les séries détaillées au pas de simulation, le
 balayage de rendement et les constellations candidates.
-Ces fichiers étant reproductibles, `output/` est ignoré par Git.
+Les fichiers correspondant à l'expérience de référence sont suivis par Git ;
+[`output/README.md`](../output/README.md) indique la commande et les paramètres
+utilisés. Les autres fichiers éventuels dans `output/` restent ignorés.
 
 ## Architecture et documentation par fichier
 

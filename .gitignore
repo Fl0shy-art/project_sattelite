@@ -1,4 +1,7 @@
 __pycache__/
 *.py[cod]
 .venv/
-output/
+output/*
+!output/*.png
+!output/*.xlsx
+!output/README.md
