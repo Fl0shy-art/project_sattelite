@@ -96,6 +96,7 @@ utilisés. Les autres fichiers éventuels dans `output/` restent ignorés.
 
 | Fichier | Responsabilité | Documentation |
 |---|---|---|
+| [`GUIDE_INSTALLATION.md`](../GUIDE_INSTALLATION.md) | Installation de Python, des dépendances et lancement | Guide pas à pas |
 | [`main.py`](../main.py) | Interface de commande et orchestration | [main.md](main.md) |
 | [`push.sh`](../push.sh) | Tests, commit et push interactifs | [push.md](push.md) |
 | [`lunar_power/__init__.py`](../lunar_power/__init__.py) | Marque le paquet Python | [package.md](package.md) |

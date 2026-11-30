@@ -47,6 +47,9 @@ plus également entre les deux plans polaires.
 
 ## Installation et lancement
 
+Pour la liste des outils nécessaires et les étapes détaillées selon le système
+d'exploitation, consulte le [guide d'installation](GUIDE_INSTALLATION.md).
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
