@@ -20,6 +20,20 @@ from lunar_power.config import (
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
 
+_SOUTH_POLE_M: FloatArray = np.array((0.0, 0.0, -MOON_RADIUS_M))
+_SOUTH_POLE_NORMAL: FloatArray = np.array((0.0, 0.0, -1.0))
+
+
+@dataclass(frozen=True)
+class _SatelliteActivity:
+    """Géométrie et états calculés pour chaque satellite et instant."""
+
+    positions_m: FloatArray
+    elevations_deg: FloatArray
+    azimuths_deg: FloatArray
+    illuminated: BoolArray
+    visible: BoolArray
+
 
 @dataclass(frozen=True)
 class SimulationResult:
@@ -136,15 +150,12 @@ def _visibility(
         Élévations et azimuts en degrés, puis masque de visibilité, tous de
         forme ``(instants, satellites)``.
     """
-    south_pole = np.array((0.0, 0.0, -MOON_RADIUS_M))
-    south_pole_normal = np.array((0.0, 0.0, -1.0))
-
     # Calcul de la direction d'observation et de la distance au site.
-    line_of_sight = positions_m - south_pole
+    line_of_sight = positions_m - _SOUTH_POLE_M
     distance = np.linalg.norm(line_of_sight, axis=-1)
 
     # Détermination des angles et application du seuil de visibilité.
-    sin_elevation = np.einsum("tij,j->ti", line_of_sight, south_pole_normal)
+    sin_elevation = np.einsum("tij,j->ti", line_of_sight, _SOUTH_POLE_NORMAL)
     sin_elevation = np.clip(sin_elevation / distance, -1.0, 1.0)
     elevations_deg = np.degrees(np.arcsin(sin_elevation))
     azimuths_deg = (
@@ -173,11 +184,11 @@ def _illumination(
 def _satellite_activity(
     times_seconds: FloatArray,
     config: SimulationConfig,
-) -> tuple[FloatArray, FloatArray, FloatArray, BoolArray, BoolArray]:
+) -> _SatelliteActivity:
     """Calcule la géométrie et les états de fonctionnement.
 
     Returns:
-        Positions, élévations, azimuts, éclairage et visibilité, dans cet ordre.
+        Géométrie, éclairement et visibilité sous forme de champs nommés.
     """
     # Calcul de la géométrie orbitale, puis des états vus depuis le site.
     positions_m = _satellite_positions(times_seconds, config)
@@ -190,7 +201,13 @@ def _satellite_activity(
         times_seconds,
         config.solar_declination_deg,
     )
-    return positions_m, elevations_deg, azimuths_deg, illuminated, visible
+    return _SatelliteActivity(
+        positions_m=positions_m,
+        elevations_deg=elevations_deg,
+        azimuths_deg=azimuths_deg,
+        illuminated=illuminated,
+        visible=visible,
+    )
 
 
 def _power_potential_at_full_efficiency(
@@ -202,9 +219,7 @@ def _power_potential_at_full_efficiency(
 ) -> FloatArray:
     """Estime la puissance PV par satellite avant les pertes globales."""
     # Calcul des directions entre satellites et site lunaire.
-    south_pole = np.array((0.0, 0.0, -MOON_RADIUS_M))
-    south_pole_normal = np.array((0.0, 0.0, -1.0))
-    line_of_sight_to_site = south_pole - positions_m
+    line_of_sight_to_site = _SOUTH_POLE_M - positions_m
     satellite_distance = np.linalg.norm(line_of_sight_to_site, axis=-1)
     satellite_to_site = line_of_sight_to_site / satellite_distance[..., None]
     site_to_satellite = -satellite_to_site
@@ -219,7 +234,7 @@ def _power_potential_at_full_efficiency(
         np.arange(len(times_seconds)),
         best_satellite,
     ]
-    panel_normal[~has_active_satellite] = south_pole_normal
+    panel_normal[~has_active_satellite] = _SOUTH_POLE_NORMAL
 
     # Calcul de l'orientation solaire et des incidences du miroir et du panneau.
     sun_direction = _sun_directions(
@@ -265,20 +280,14 @@ def satellite_power_potential(
     """Calcule les satellites actifs et leur puissance sans les pertes globales."""
     # Construction de la grille temporelle et calcul des états orbitaux.
     times_seconds = _sample_times(config)
-    (
-        positions_m,
-        elevations_deg,
-        _,
-        illuminated,
-        visible,
-    ) = _satellite_activity(times_seconds, config)
-    active = illuminated & visible
+    activity = _satellite_activity(times_seconds, config)
+    active = activity.illuminated & activity.visible
 
     # Estimation de la puissance avant application du rendement global.
     power_potential = _power_potential_at_full_efficiency(
-        positions_m,
+        activity.positions_m,
         times_seconds,
-        elevations_deg,
+        activity.elevations_deg,
         active,
         config,
     )
@@ -292,10 +301,10 @@ def active_satellite_counts(config: SimulationConfig) -> NDArray[np.int64]:
     la recherche du nombre de satellites requis.
     """
     times_seconds = _sample_times(config)
-    _, _, _, illuminated, visible = _satellite_activity(times_seconds, config)
+    activity = _satellite_activity(times_seconds, config)
 
     # Comptage des satellites à la fois éclairés et visibles.
-    return np.count_nonzero(illuminated & visible, axis=1)
+    return np.count_nonzero(activity.illuminated & activity.visible, axis=1)
 
 
 def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
@@ -310,20 +319,14 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
     """
     # Calcul de la grille temporelle, de la géométrie et de l'activité.
     times_seconds = _sample_times(config)
-    (
-        positions_m,
-        elevations_deg,
-        azimuths_deg,
-        illuminated,
-        visible,
-    ) = _satellite_activity(times_seconds, config)
-    active = illuminated & visible
+    activity = _satellite_activity(times_seconds, config)
+    active = activity.illuminated & activity.visible
 
     # Calcul de la puissance avant et après prise en compte du rendement.
     power_by_satellite_at_full_efficiency_kw = _power_potential_at_full_efficiency(
-        positions_m,
+        activity.positions_m,
         times_seconds,
-        elevations_deg,
+        activity.elevations_deg,
         active,
         config,
     )
@@ -358,11 +361,11 @@ def simulate(config: SimulationConfig = SimulationConfig()) -> SimulationResult:
     # Assemblage des séries calculées dans l'objet résultat.
     return SimulationResult(
         times_seconds=times_seconds,
-        positions_m=positions_m,
-        elevations_deg=elevations_deg,
-        azimuths_deg=azimuths_deg,
-        illuminated=illuminated,
-        visible=visible,
+        positions_m=activity.positions_m,
+        elevations_deg=activity.elevations_deg,
+        azimuths_deg=activity.azimuths_deg,
+        illuminated=activity.illuminated,
+        visible=activity.visible,
         power_by_satellite_at_full_efficiency_kw=(
             power_by_satellite_at_full_efficiency_kw
         ),
